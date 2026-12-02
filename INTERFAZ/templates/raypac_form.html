@@ -68,31 +68,30 @@
                                     <option value="">Selecciona</option>
                                     {# #340: primera, para que se vea; lo que no es una máquina (cargador, batería suelta...) #}
                                     <option value="OTRA" {% if es_otra %}selected{% endif %}>OTRA (cargador, batería suelta, etc.)</option>
-                                    <option value="ITA10" {% if entry and entry.modelo_maquina == 'ITA10' %}selected{% endif %}>ITA10</option>
-                                    <option value="ITA11" {% if entry and entry.modelo_maquina == 'ITA11' %}selected{% endif %}>ITA11</option>
-                                    <option value="ITA12" {% if entry and entry.modelo_maquina == 'ITA12' %}selected{% endif %}>ITA12</option>
-                                    <option value="ITA20" {% if entry and entry.modelo_maquina == 'ITA20' %}selected{% endif %}>ITA20</option>
-                                    <option value="ITA21" {% if entry and entry.modelo_maquina == 'ITA21' %}selected{% endif %}>ITA21</option>
-                                    <option value="ITA24" {% if entry and entry.modelo_maquina == 'ITA24' %}selected{% endif %}>ITA24</option>
-                                    <option value="ITA25" {% if entry and entry.modelo_maquina == 'ITA25' %}selected{% endif %}>ITA25</option>
-                                    <option value="CT20" {% if entry and entry.modelo_maquina == 'CT20' %}selected{% endif %}>CT20</option>
-                                    <option value="CT25" {% if entry and entry.modelo_maquina == 'CT25' %}selected{% endif %}>CT25</option>
-                                    <option value="CT40" {% if entry and entry.modelo_maquina == 'CT40' %}selected{% endif %}>CT40</option>
-                                    <option value="CTT20" {% if entry and entry.modelo_maquina == 'CTT20' %}selected{% endif %}>CTT20</option>
-                                    <option value="CTT25" {% if entry and entry.modelo_maquina == 'CTT25' %}selected{% endif %}>CTT25</option>
-                                    <option value="CTT40" {% if entry and entry.modelo_maquina == 'CTT40' %}selected{% endif %}>CTT40</option>
+                                    {# #413: los modelos salen de Admin → Listas. Si el ingreso tiene uno
+                                       que ya se dio de baja, se sigue mostrando elegido. #}
+                                    {% set modelos = valores_de('MODELO_MAQUINA') %}
+                                    {% for m in modelos %}
+                                    <option value="{{ m }}" {% if entry and entry.modelo_maquina == m %}selected{% endif %}>{{ m }}</option>
+                                    {% endfor %}
+                                    {% if entry and entry.modelo_maquina and not es_otra and entry.modelo_maquina not in modelos %}
+                                    <option value="{{ entry.modelo_maquina }}" selected>{{ entry.modelo_maquina }} (dado de baja)</option>
+                                    {% endif %}
                                 </select>
                             </div>
                             <div class="col-md-6 {% if es_otra %}d-none{% endif %}" id="campo-tipo-maquina">
                                 <label for="tipo_maquina" class="form-label">Tipo Máquina *</label>
                                 <select class="form-control js-select-enhance" id="tipo_maquina" name="tipo_maquina" {% if not es_otra %}required{% endif %}>
                                     <option value="">Selecciona</option>
-                                    <option value="A BATERIA" {% if entry and entry.tipo_maquina == 'A BATERIA' %}selected{% endif %}>A BATERIA</option>
-                                    <option value="MANUAL" {% if entry and entry.tipo_maquina == 'MANUAL' %}selected{% endif %}>MANUAL</option>
-                                    <option value="NEUMÁTICA" {% if entry and entry.tipo_maquina == 'NEUMÁTICA' %}selected{% endif %}>NEUMÁTICA</option>
-                                    {# #340: el "OTRO" suelto se reemplaza por el modelo OTRA; solo queda para ingresos viejos que ya lo tienen #}
-                                    {% if entry and entry.tipo_maquina == 'OTRO' and not es_otra %}
-                                    <option value="OTRO" selected>OTRO</option>
+                                    {# #413: los tipos salen de Admin → Listas. #340: el "OTRO" suelto se
+                                       reemplazó por el modelo OTRA; un ingreso viejo con OTRO, o con un tipo
+                                       dado de baja, lo sigue mostrando elegido. #}
+                                    {% set tipos = valores_de('TIPO_MAQUINA') %}
+                                    {% for t in tipos %}
+                                    <option value="{{ t }}" {% if entry and entry.tipo_maquina == t %}selected{% endif %}>{{ t }}</option>
+                                    {% endfor %}
+                                    {% if entry and entry.tipo_maquina and not es_otra and entry.tipo_maquina not in tipos %}
+                                    <option value="{{ entry.tipo_maquina }}" selected>{{ entry.tipo_maquina }}{% if entry.tipo_maquina != 'OTRO' %} (dado de baja){% endif %}</option>
                                     {% endif %}
                                 </select>
                             </div>

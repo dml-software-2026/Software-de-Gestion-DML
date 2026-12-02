@@ -13,10 +13,14 @@ from CODIGO_FUENTE.extensions import get_db
 COMERCIAL = "COMERCIAL"
 TECNICO = "TECNICO"  # #412
 MANO_DE_OBRA = "MANO_DE_OBRA"  # #414
+MODELO_MAQUINA = "MODELO_MAQUINA"  # #413
+TIPO_MAQUINA = "TIPO_MAQUINA"  # #413
 
 # clave -> cómo se muestra en Admin → Listas ("pestana" = el título de su
 # pestaña, #412). "extra" es el nombre del dato
 # adicional (None si la lista no lo usa) y "extra_tipo" el tipo de <input>.
+# "mayusculas": el valor se guarda en mayúscula. "reservados": valores que no
+# se pueden cargar porque el sistema les da un uso propio (#413).
 LISTAS = {
     COMERCIAL: {
         "pestana": "Comerciales",
@@ -41,6 +45,25 @@ LISTAS = {
         "descripcion": "Desplegable \"Mano de Obra\" de la ficha (opcional, una por ficha). Sale tal cual en el PDF.",
         "valor": "Opción",
         "extra": None,
+    },
+    MODELO_MAQUINA: {
+        "pestana": "Modelos",
+        "nombre": "Modelos de máquina",
+        "descripcion": "Desplegable \"Modelo Máquina\" del nuevo ingreso. La opción OTRA (cargador, "
+                       "batería suelta, etc.) es fija y no se puede cargar acá.",
+        "valor": "Modelo",
+        "extra": None,
+        "mayusculas": True,
+        "reservados": ("OTRA",),  # #340: tiene lógica propia en raypac_new()
+    },
+    TIPO_MAQUINA: {
+        "pestana": "Tipos de máquina",
+        "nombre": "Tipos de máquina",
+        "descripcion": "Desplegable \"Tipo Máquina\" del nuevo ingreso. Con el modelo OTRA el tipo queda OTRO solo.",
+        "valor": "Tipo",
+        "extra": None,
+        "mayusculas": True,
+        "reservados": ("OTRO",),  # #340: lo pone el sistema con el modelo OTRA
     },
 }
 
@@ -72,6 +95,17 @@ SEMILLAS = {
         ("Costo presupuesto - máquina manual", None),
         ("Sin cargo", None),
         ("En garantía", None),
+    ],
+    # #413: antes fijos en raypac_form.html (los 13 modelos del Excel de David:
+    # 7 ITA + 3 CT + 3 CTT, y los tipos sin el OTRO suelto, ver #340)
+    MODELO_MAQUINA: [(m, None) for m in (
+        "ITA10", "ITA11", "ITA12", "ITA20", "ITA21", "ITA24", "ITA25",
+        "CT20", "CT25", "CT40", "CTT20", "CTT25", "CTT40",
+    )],
+    TIPO_MAQUINA: [
+        ("A BATERIA", None),
+        ("MANUAL", None),
+        ("NEUMÁTICA", None),
     ],
 }
 

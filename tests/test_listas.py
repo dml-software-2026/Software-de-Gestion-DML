@@ -272,7 +272,7 @@ def test_admin_agrega_un_tecnico_sin_mail(client):
 def test_una_pestana_por_lista_y_vuelve_a_la_misma(client):
     loguear_como(client, "ADMIN")
     html = client.get("/admin/listas").get_data(as_text=True)
-    for clave in ("COMERCIAL", "TECNICO", "MANO_DE_OBRA"):
+    for clave in ("COMERCIAL", "TECNICO", "MANO_DE_OBRA", "MODELO_MAQUINA", "TIPO_MAQUINA"):
         assert f'data-bs-target="#lista-{clave}"' in html
         assert f'id="lista-{clave}" class="tab-pane' in html
     # Después de guardar vuelve con el #lista-<CLAVE> para abrir esa pestaña
@@ -285,3 +285,76 @@ def test_semilla_tiene_la_mano_de_obra_de_antes(client):
     client.get("/login")  # las migraciones (y la semilla) corren en el primer request
     filas = consulta("SELECT valor FROM opciones WHERE lista = 'MANO_DE_OBRA' ORDER BY orden")
     assert {"Sin cargo", "En garantía"} <= {f['valor'] for f in filas}
+
+
+# --- #413: modelos y tipos de máquina ----------------------------------------
+
+def ingreso_completo(numero, **cambios):
+    return datos_ingreso(numero, "Ezequiel Pacheco", **cambios)
+
+
+@necesita_db
+def test_semilla_tiene_los_modelos_y_tipos_de_antes(client):
+    client.get("/login")  # las migraciones (y la semilla) corren en el primer request
+    modelos = [f['valor'] for f in consulta(
+        "SELECT valor FROM opciones WHERE lista = 'MODELO_MAQUINA' ORDER BY orden")]
+    tipos = {f['valor'] for f in consulta("SELECT valor FROM opciones WHERE lista = 'TIPO_MAQUINA'")}
+    assert {"ITA10", "CT40", "CTT40"} <= set(modelos)
+    assert {"A BATERIA", "MANUAL", "NEUMÁTICA"} <= tipos
+    assert "OTRO" not in tipos
+
+
+@necesita_db
+def test_modelo_nuevo_se_ofrece_y_se_guarda(client, nombre, opcion_qa):
+    modelo = opcion_qa("MODELO_MAQUINA")
+    de_baja = opcion_qa("MODELO_MAQUINA", activo=False)
+    loguear_como(client, "RAYPAC")
+    html = client.get("/raypac/new").get_data(as_text=True)
+    assert f'<option value="{modelo}"' in html
+    assert de_baja not in html
+    numero = serie()
+    client.post("/raypac/new", data=ingreso_completo(numero, modelo_maquina=modelo))
+    fila = consulta("SELECT modelo_maquina FROM raypac_entries WHERE numero_serie = %s", (numero,))
+    assert fila[0]['modelo_maquina'] == modelo
+
+
+@necesita_db
+@pytest.mark.parametrize("campo", ["modelo_maquina", "tipo_maquina"])
+def test_modelo_o_tipo_fuera_de_la_lista_no_se_guarda(client, nombre, opcion_qa, campo):
+    lista = "MODELO_MAQUINA" if campo == "modelo_maquina" else "TIPO_MAQUINA"
+    for valor in ("CUALQUIER COSA", opcion_qa(lista, activo=False)):
+        numero = serie()
+        loguear_como(client, "RAYPAC")
+        client.post("/raypac/new", data=ingreso_completo(numero, **{campo: valor}))
+        assert ingreso(numero) is None
+
+
+@necesita_db
+def test_ingreso_con_modelo_dado_de_baja_se_sigue_viendo(client, nombre, opcion_qa):
+    modelo = opcion_qa("MODELO_MAQUINA")
+    loguear_como(client, "RAYPAC")
+    numero = serie()
+    client.post("/raypac/new", data=ingreso_completo(numero, modelo_maquina=modelo))
+    opcion_qa.dar_de_baja(modelo)
+    html = client.get(f"/raypac/{ingreso(numero)['id']}/edit").get_data(as_text=True)
+    assert f'<option value="{modelo}" selected>{modelo} (dado de baja)</option>' in html
+
+
+@necesita_db
+@pytest.mark.parametrize("lista, valor", [("MODELO_MAQUINA", "otra"), ("MODELO_MAQUINA", "Otra: cargador"),
+                                          ("TIPO_MAQUINA", "otro")])
+def test_no_se_pueden_cargar_las_opciones_fijas(client, lista, valor):
+    loguear_como(client, "ADMIN")
+    client.post(f"/admin/listas/{lista}/agregar", data={'valor': valor})
+    assert not consulta("SELECT 1 FROM opciones WHERE lista = %s AND UPPER(valor) = UPPER(%s)", (lista, valor))
+
+
+@necesita_db
+def test_modelo_se_guarda_en_mayuscula(client):
+    loguear_como(client, "ADMIN")
+    valor = f"qa modelo {int(time.time() * 1000)}"
+    client.post("/admin/listas/MODELO_MAQUINA/agregar", data={'valor': valor})
+    filas = consulta("SELECT valor FROM opciones WHERE lista = 'MODELO_MAQUINA' AND UPPER(valor) = %s",
+                     (valor.upper(),))
+    consulta("DELETE FROM opciones WHERE lista = 'MODELO_MAQUINA' AND UPPER(valor) = %s", (valor.upper(),))
+    assert [f['valor'] for f in filas] == [valor.upper()]
