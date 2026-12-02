@@ -1,5 +1,8 @@
 {% extends "base.html" %}
 
+{# Cada cambio recarga esta misma página: "Atrás" va directo a Inicio (#400). #}
+{% set atras_url = url_for('auth.index') %}
+
 {% block title %}Notificaciones por mail{% endblock %}
 
 {% block content %}

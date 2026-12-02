@@ -309,6 +309,40 @@ def migrate_db():
         print(f"[MIGRATION] ⚠️  Error creando tabla clientes: {e}")
         db.rollback()
 
+    # Migración: Tabla opciones (#400/#411): listas que ADMIN maneja desde
+    # Admin → Listas (comerciales, y después técnicos, modelos, etc.).
+    try:
+        print("[MIGRATION] Verificando tabla opciones...")
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS opciones (
+                id SERIAL PRIMARY KEY,
+                lista TEXT NOT NULL,
+                valor TEXT NOT NULL,
+                extra TEXT,
+                activo BOOLEAN NOT NULL DEFAULT TRUE,
+                orden INTEGER NOT NULL DEFAULT 0,
+                created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE (lista, valor)
+            )
+        """)
+        # Semilla solo si la lista está vacía: si ADMIN después renombra o da
+        # de baja a alguien, no vuelve a aparecer en el próximo arranque.
+        from CODIGO_FUENTE.services.opciones import SEMILLAS
+        for lista, filas in SEMILLAS.items():
+            if db.execute("SELECT 1 FROM opciones WHERE lista = %s LIMIT 1", (lista,)).fetchone():
+                continue
+            execute_values(
+                db.cursor(),
+                "INSERT INTO opciones (lista, valor, extra, orden) VALUES %s ON CONFLICT (lista, valor) DO NOTHING",
+                [(lista, valor, extra, orden) for orden, (valor, extra) in enumerate(filas, start=1)],
+            )
+        db.commit()
+        print("[MIGRATION] ✅ Tabla opciones verificada")
+
+    except Exception as e:
+        print(f"[MIGRATION] ⚠️  Error creando tabla opciones: {e}")
+        db.rollback()
+
     # Migración: Tabla usuarios_notificaciones (destinatarios del mail de
     # stock crítico, #59) - ver #161, nunca había estado en el schema
     # versionado aunque el código que la usa ya está mergeado.
@@ -651,11 +685,13 @@ def migrate_db():
 def _huella_migraciones():
     """Huella de los archivos que definen migraciones y datos iniciales:
     cambia sola cuando alguien toca migrate_db() o el seed (o la
-    normalización de ubicaciones físicas que usa una migración, #309)."""
+    normalización de ubicaciones físicas que usa una migración, #309, o las
+    semillas de Admin → Listas, #400)."""
     h = hashlib.sha256()
     base = os.path.dirname(os.path.abspath(__file__))
     for archivo in ("extensions.py", os.path.join("services", "seed.py"),
-                    os.path.join("services", "ubicacion_fisica.py")):
+                    os.path.join("services", "ubicacion_fisica.py"),
+                    os.path.join("services", "opciones.py")):
         with open(os.path.join(base, archivo), "rb") as f:
             h.update(f.read().replace(bytes([13, 10]), bytes([10])))  # CRLF -> LF
     return h.hexdigest()
