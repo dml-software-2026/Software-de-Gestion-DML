@@ -129,15 +129,15 @@
                                 <label for="comercial" class="form-label">Comercial Responsable *</label>
                                 <select class="form-control js-select-enhance" id="comercial" name="comercial" required>
                                     <option value="">Selecciona</option>
-                                    <option value="Ezequiel Pacheco" data-email="ezequiel.pacheco@raypac.net" {% if entry and entry.comercial == 'Ezequiel Pacheco' %}selected{% endif %}>Ezequiel Pacheco</option>
-                                    <option value="Leonardo Gastager" data-email="leonardo.gastager@raypac.net" {% if entry and entry.comercial == 'Leonardo Gastager' %}selected{% endif %}>Leonardo Gastager</option>
-                                    <option value="Luciana Gregorio" data-email="luciana.gregorio@raypac.net" {% if entry and entry.comercial == 'Luciana Gregorio' %}selected{% endif %}>Luciana Gregorio</option>
-                                    <option value="Luciana Paradiso" data-email="luciana.paradiso@raypac.net" {% if entry and entry.comercial == 'Luciana Paradiso' %}selected{% endif %}>Luciana Paradiso</option>
-                                    <option value="Daniela Sofio" data-email="daniela.sofio@raypac.net" {% if entry and entry.comercial == 'Daniela Sofio' %}selected{% endif %}>Daniela Sofio</option>
-                                    <option value="Hernán Rivero" data-email="hernan.rivero@raypac.net" {% if entry and entry.comercial == 'Hernán Rivero' %}selected{% endif %}>Hernán Rivero</option>
-                                    <option value="Matias Chaubell" data-email="matias.chaubell@raypac.net" {% if entry and entry.comercial == 'Matias Chaubell' %}selected{% endif %}>Matias Chaubell</option>
-                                    <option value="Paola Isanelli" data-email="paola.isabelli@raypac.net" {% if entry and entry.comercial == 'Paola Isanelli' %}selected{% endif %}>Paola Isanelli</option>
-                                    <option value="Romina Gamarra" data-email="romina.gamarra@raypac.net" {% if entry and entry.comercial == 'Romina Gamarra' %}selected{% endif %}>Romina Gamarra</option>
+                                    {# #400: la lista sale de Admin → Listas (tabla opciones). Si el ingreso
+                                       tiene un comercial que ya se dio de baja, se sigue mostrando elegido. #}
+                                    {% set comerciales = opciones_de('COMERCIAL') %}
+                                    {% for c in comerciales %}
+                                    <option value="{{ c.valor }}" data-email="{{ c.extra or '' }}" {% if entry and entry.comercial == c.valor %}selected{% endif %}>{{ c.valor }}</option>
+                                    {% endfor %}
+                                    {% if entry and entry.comercial and entry.comercial not in comerciales | map(attribute='valor') | list %}
+                                    <option value="{{ entry.comercial }}" data-email="{{ entry.mail_comercial or '' }}" selected>{{ entry.comercial }} (dado de baja)</option>
+                                    {% endif %}
                                 </select>
                             </div>
                             <div class="col-md-6">

@@ -45,6 +45,19 @@ CREATE TABLE clientes (
     nombre TEXT NOT NULL UNIQUE,
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Listas que ADMIN maneja desde Admin → Listas (#400/#411): comerciales, etc.
+-- No se borran filas, se desactivan. La semilla la carga migrate_db().
+CREATE TABLE opciones (
+    id SERIAL PRIMARY KEY,
+    lista TEXT NOT NULL,
+    valor TEXT NOT NULL,
+    extra TEXT,
+    activo BOOLEAN NOT NULL DEFAULT TRUE,
+    orden INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (lista, valor)
+);
  
 CREATE TABLE matriz_repuestos (
     id SERIAL PRIMARY KEY,

@@ -16,6 +16,7 @@ from CODIGO_FUENTE.blueprints.auth import auth_bp
 from CODIGO_FUENTE.blueprints.dml import dml_bp
 from CODIGO_FUENTE.blueprints.envios import envios_bp
 from CODIGO_FUENTE.blueprints.estadisticas import estadisticas_bp
+from CODIGO_FUENTE.blueprints.listas import listas_bp
 from CODIGO_FUENTE.blueprints.notificaciones import notificaciones_bp
 from CODIGO_FUENTE.blueprints.pedidos import pedidos_bp
 from CODIGO_FUENTE.blueprints.raypac import raypac_bp
@@ -31,6 +32,7 @@ from CODIGO_FUENTE.config import (
 from CODIGO_FUENTE.decorators import get_current_user_jinja
 from CODIGO_FUENTE.extensions import close_db, get_db, init_db, preparar_base
 from CODIGO_FUENTE.services.fechas import fecha_ddmmaaaa
+from CODIGO_FUENTE.services.opciones import opciones_de
 from CODIGO_FUENTE.services.stock import get_alert_badge
 
 # Nivel configurable por entorno: en Render se puede setear LOG_LEVEL=DEBUG
@@ -58,6 +60,7 @@ app.jinja_env.globals.update(
     current_year=lambda: datetime.now().year,
     tecnicos_st=TECNICOS_ST,  # #327
     mano_de_obra_opciones=MANO_DE_OBRA_OPCIONES,  # #331
+    opciones_de=opciones_de,  # #400: {% for c in opciones_de('COMERCIAL') %}
 )
 app.jinja_env.filters['fecha'] = fecha_ddmmaaaa  # #332: {{ valor|fecha }} -> dd/mm/aaaa
 
@@ -76,6 +79,7 @@ app.register_blueprint(estadisticas_bp)
 app.register_blueprint(api_bp)
 app.register_blueprint(notificaciones_bp)
 app.register_blueprint(pedidos_bp)
+app.register_blueprint(listas_bp)  # #400
 
 # #380: protección CSRF. Todo POST tiene que traer el token de la sesión:
 # campo oculto {{ csrf_token() }} en cada <form method="POST"> o header

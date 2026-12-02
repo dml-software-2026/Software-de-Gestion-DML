@@ -100,7 +100,7 @@
         {% endif %}
         {% if session.get('user_id') and get_current_user() and get_current_user()['role'] == 'ADMIN' %}
         <li class="nav-item dropdown">
-          <a class="nav-link nav-link-enhanced dropdown-toggle{{ ' active' if request.blueprint in ['admin', 'notificaciones'] else '' }}" href="#" role="button" data-bs-toggle="dropdown">
+          <a class="nav-link nav-link-enhanced dropdown-toggle{{ ' active' if request.blueprint in ['admin', 'notificaciones', 'listas'] else '' }}" href="#" role="button" data-bs-toggle="dropdown">
             <i class="bi bi-gear-fill"></i>
             <span class="nav-text">Admin</span>
           </a>
@@ -110,6 +110,7 @@
             <li><a class="dropdown-item" href="{{ url_for('raypac.raypac_new') }}">➕ Nuevo Ingreso RAYPAC</a></li>
             <li><hr class="dropdown-divider"></li>
             <li><a class="dropdown-item" href="{{ url_for('notificaciones.listar_notificaciones') }}">🔔 Notificaciones por mail</a></li>
+            <li><a class="dropdown-item" href="{{ url_for('listas.listas') }}">📋 Listas (comerciales)</a></li>
             <li><hr class="dropdown-divider"></li>
             <li><a class="dropdown-item" href="{{ url_for('admin.backup') }}">💾 Backup de datos</a></li>
             <li><a class="dropdown-item" href="{{ url_for('admin.cargar_stock_desde_web') }}">📥 Cargar stock desde la planilla</a></li>
@@ -168,10 +169,13 @@
 <div class="container-fluid page-content">
   {# #335: "Atrás" en todas las pantallas menos Inicio y el login (y la vista
      pública del ticket sin sesión). Vuelve a la página anterior; si no hay
-     historial (link abierto en una pestaña nueva), va a Inicio. #}
+     historial (link abierto en una pestaña nueva), va a Inicio.
+     Una pantalla que se guarda a sí misma (cada cambio recarga la misma
+     página y suma una entrada al historial) puede fijar adónde vuelve con
+     {% set atras_url = url_for(...) %} antes del primer bloque (#400). #}
   {% if session.get('user_id') and request.endpoint not in ['auth.index', 'auth.login'] %}
   <div class="back-bar">
-    <a href="{{ url_for('auth.index') }}" class="btn btn-sm btn-outline-secondary" id="btn-atras">
+    <a href="{{ atras_url or url_for('auth.index') }}" class="btn btn-sm btn-outline-secondary" id="btn-atras"{% if atras_url %} data-fijo="1"{% endif %}>
       <i class="bi bi-arrow-left"></i> Atrás
     </a>
   </div>
@@ -333,7 +337,7 @@
 // página anterior es de esta misma app; si no, el href lleva a Inicio.
 (function () {
   const btn = document.getElementById('btn-atras');
-  if (!btn) return;
+  if (!btn || btn.dataset.fijo) return;  // destino fijo: el href alcanza
   btn.addEventListener('click', function (e) {
     let mismoSitio = false;
     try { mismoSitio = document.referrer && new URL(document.referrer).origin === location.origin; } catch (err) { /* referrer inválido */ }
