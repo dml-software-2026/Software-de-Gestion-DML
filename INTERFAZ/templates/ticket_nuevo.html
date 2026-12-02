@@ -73,10 +73,10 @@
                             </div>
                             <div class="col-md-6 mb-3">
                                 <label for="tecnico_responsable" class="form-label">Técnico ST Responsable *</label>
-                                {# #327: la lista sale de TECNICOS_ST (config.py) #}
+                                {# #327/#412: la lista sale de Admin → Listas (técnicos activos) #}
                                 <select class="form-select" id="tecnico_responsable" name="tecnico_responsable" required>
                                     <option value="" selected disabled>Elegí el técnico</option>
-                                    {% for t in tecnicos_st %}
+                                    {% for t in valores_de('TECNICO') %}
                                     <option value="{{ t }}">{{ t }}</option>
                                     {% endfor %}
                                 </select>

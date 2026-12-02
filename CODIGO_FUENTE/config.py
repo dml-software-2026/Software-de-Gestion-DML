@@ -56,7 +56,8 @@ def validar_secret_key(secret_key, en_render):
 # #375: largo mínimo de una contraseña (alta/edición de usuarios y "Cambiar mi contraseña")
 PASSWORD_MIN = 6
 
-TECNICOS_ST = ["Ricardo", "David"]
+# #412: los técnicos ya no están acá (antes TECNICOS_ST): se manejan desde
+# Admin → Listas, lista TECNICO (services/opciones.py).
 
 # #331: mano de obra de la ficha, una sola opción por ficha (opcional). Las
 # 5 primeras son las de la ficha en papel 2026 (se marcaban con una x);

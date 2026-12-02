@@ -13,7 +13,7 @@ from flask import (
     url_for,
 )
 
-from CODIGO_FUENTE.config import MANO_DE_OBRA_OPCIONES, TECNICOS_ST
+from CODIGO_FUENTE.config import MANO_DE_OBRA_OPCIONES
 from CODIGO_FUENTE.decorators import (
     get_current_user,
     log_action,
@@ -26,6 +26,7 @@ from CODIGO_FUENTE.extensions import get_db
 from CODIGO_FUENTE.services.flujo import build_flow_steps
 from CODIGO_FUENTE.services.mail import get_destinatarios, send_mail
 from CODIGO_FUENTE.services.numeracion import generate_ficha_number
+from CODIGO_FUENTE.services.opciones import TECNICO, opcion_activa
 from CODIGO_FUENTE.services.pdf import generar_pdf_ficha
 from CODIGO_FUENTE.services.stock import (
     actualizar_estadistica_repuesto,
@@ -424,8 +425,10 @@ def dml_edit(id):
                 flash("Estado de reparación inválido. Elegí uno de la lista.", "error")
                 return redirect(url_for("dml.dml_edit", id=id))
 
-            # #327: técnico de la lista, vacío, o el texto viejo que ya tenía la ficha
-            if tecnico_resp and tecnico_resp not in TECNICOS_ST and tecnico_resp != (ficha['tecnico_resp'] or ""):
+            # #327/#412: técnico activo de Admin → Listas, vacío, o el que ya
+            # tenía la ficha (aunque se haya dado de baja)
+            if (tecnico_resp and not opcion_activa(TECNICO, tecnico_resp)
+                    and tecnico_resp != (ficha['tecnico_resp'] or "")):
                 flash("Técnico responsable inválido. Elegí uno de la lista.", "error")
                 return redirect(url_for("dml.dml_edit", id=id))
 

@@ -138,3 +138,30 @@ def test_si_falla_el_mail_al_cliente_el_ticket_queda(client, ingresos, mails):
     resp = _crear_ticket(client, raypac_id)
     assert _ticket(raypac_id)
     assert "No se pudo mandar el mail al cliente" in resp.get_data(as_text=True)
+
+
+# --- #412: técnicos desde Admin → Listas ------------------------------------
+
+@necesita_db
+def test_ticket_ofrece_solo_tecnicos_activos(client, ingresos, opcion_qa):
+    activo = opcion_qa("TECNICO")
+    de_baja = opcion_qa("TECNICO", activo=False)
+    html = client.get(f"/tickets/nuevo/{ingresos()}").get_data(as_text=True)
+    assert f'<option value="{activo}">' in html
+    assert de_baja not in html
+
+
+@necesita_db
+def test_ticket_con_tecnico_nuevo_se_crea(client, ingresos, mails, opcion_qa):
+    tecnico = opcion_qa("TECNICO")
+    raypac_id = ingresos()
+    client.post(f"/tickets/nuevo/{raypac_id}", data={"tecnico_responsable": tecnico})
+    assert _ticket(raypac_id)['tecnico_responsable'] == tecnico
+
+
+@necesita_db
+def test_ticket_con_tecnico_dado_de_baja_no_se_crea(client, ingresos, mails, opcion_qa):
+    tecnico = opcion_qa("TECNICO", activo=False)
+    raypac_id = ingresos()
+    client.post(f"/tickets/nuevo/{raypac_id}", data={"tecnico_responsable": tecnico})
+    assert _ticket(raypac_id) is None

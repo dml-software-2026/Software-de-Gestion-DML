@@ -19,8 +19,23 @@
                     <p class="mb-0">Las opciones de los desplegables. Dar de baja una opción la saca del desplegable, pero los registros que ya la tenían cargada no cambian.</p>
                 </div>
                 <div class="card-body">
+                    {# #412: una pestaña por lista. Después de guardar se vuelve a la
+                       misma: el redirect trae #lista-<CLAVE> y el script de abajo la abre. #}
+                    <ul class="nav nav-tabs flex-wrap mb-3" role="tablist">
+                        {% for clave, config, filas in secciones %}
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link{{ ' active' if loop.first }}" id="tab-{{ clave }}" type="button"
+                                    data-bs-toggle="tab" data-bs-target="#lista-{{ clave }}" role="tab"
+                                    aria-controls="lista-{{ clave }}" aria-selected="{{ 'true' if loop.first else 'false' }}">
+                                {{ config.pestana }}
+                                <span class="badge rounded-pill bg-secondary ms-1">{{ filas | selectattr('activo') | list | length }}</span>
+                            </button>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    <div class="tab-content">
                     {% for clave, config, filas in secciones %}
-                    <section id="lista-{{ clave }}" class="mb-4">
+                    <section id="lista-{{ clave }}" class="tab-pane fade{{ ' show active' if loop.first }}" role="tabpanel" aria-labelledby="tab-{{ clave }}">
                         <h5 class="mt-2 mb-1">{{ config.nombre }}</h5>
                         <p class="text-muted small mb-2">{{ config.descripcion }}</p>
 
@@ -131,11 +146,30 @@
                             </div>
                         </form>
                     </section>
-                    {% if not loop.last %}<hr>{% endif %}
                     {% endfor %}
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 </div>
+<script>
+// #412: abre la pestaña que viene en el #lista-<CLAVE> de la URL (después de
+// guardar) y, al cambiar de pestaña, lo actualiza sin sumar al historial.
+(function () {
+  const abrir = function (hash) {
+    const boton = hash && document.querySelector('[data-bs-target="' + hash + '"]');
+    if (boton) bootstrap.Tab.getOrCreateInstance(boton).show();
+  };
+  document.addEventListener('DOMContentLoaded', function () {
+    abrir(location.hash);
+    if (location.hash) window.scrollTo(0, 0);  // que no salte hasta la mitad de la página
+    document.querySelectorAll('[data-bs-toggle="tab"]').forEach(function (boton) {
+      boton.addEventListener('shown.bs.tab', function () {
+        history.replaceState(null, '', boton.dataset.bsTarget);
+      });
+    });
+  });
+})();
+</script>
 {% endblock %}
