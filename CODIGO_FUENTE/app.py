@@ -24,7 +24,6 @@ from CODIGO_FUENTE.blueprints.stock import stock_bp
 from CODIGO_FUENTE.blueprints.tickets import tickets_bp
 from CODIGO_FUENTE.config import (
     BASE_DIR,
-    MANO_DE_OBRA_OPCIONES,
     Config,
     validar_secret_key,
 )
@@ -57,7 +56,6 @@ app.jinja_env.globals.update(
     get_current_user=get_current_user_jinja,
     get_alert_badge=get_alert_badge,
     current_year=lambda: datetime.now().year,
-    mano_de_obra_opciones=MANO_DE_OBRA_OPCIONES,  # #331
     opciones_de=opciones_de,  # #400: {% for c in opciones_de('COMERCIAL') %}
     valores_de=valores_de,  # #412: {% for t in valores_de('TECNICO') %}
 )

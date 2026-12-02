@@ -267,3 +267,38 @@ def test_ficha_con_tecnico_dado_de_baja_se_sigue_viendo_y_guardando(client, ingr
     otro = opcion_qa("TECNICO", activo=False)
     _guardar(client, ficha_id, tecnico_resp=otro)
     assert _fichas(raypac_id)[0]['tecnico_resp'] == tecnico  # no se puede elegir otro dado de baja
+
+
+# --- #414: mano de obra desde Admin → Listas --------------------------------
+
+@necesita_db
+def test_mano_de_obra_nueva_se_ofrece_y_se_guarda(client, ingreso_con_ticket, opcion_qa):
+    raypac_id, _ = ingreso_con_ticket
+    client.post(f"/dml/new/{raypac_id}")
+    ficha_id = _fichas(raypac_id)[0]['id']
+    nueva = opcion_qa("MANO_DE_OBRA")
+    de_baja = opcion_qa("MANO_DE_OBRA", activo=False)
+    html = client.get(f"/dml/{ficha_id}/edit").get_data(as_text=True)
+    assert f'<option value="{nueva}"' in html
+    assert de_baja not in html
+    _guardar(client, ficha_id, mano_de_obra=nueva)
+    assert _fichas(raypac_id)[0]['mano_de_obra'] == nueva
+    _guardar(client, ficha_id, mano_de_obra=de_baja)
+    assert _fichas(raypac_id)[0]['mano_de_obra'] == nueva  # una dada de baja no se puede elegir
+
+
+@necesita_db
+def test_mano_de_obra_dada_de_baja_se_sigue_viendo_y_guardando(client, ingreso_con_ticket, opcion_qa):
+    raypac_id, _ = ingreso_con_ticket
+    client.post(f"/dml/new/{raypac_id}")
+    ficha_id = _fichas(raypac_id)[0]['id']
+    opcion = opcion_qa("MANO_DE_OBRA")
+    _guardar(client, ficha_id, mano_de_obra=opcion)
+    opcion_qa.dar_de_baja(opcion)
+
+    html = client.get(f"/dml/{ficha_id}/edit").get_data(as_text=True)
+    assert f'<option value="{opcion}" selected>{opcion} (dato anterior)</option>' in html
+    _guardar(client, ficha_id, mano_de_obra=opcion, n_ciclos="7")
+    ficha = _fichas(raypac_id)[0]
+    assert (ficha['mano_de_obra'], ficha['n_ciclos']) == (opcion, 7)
+    assert opcion in client.get(f"/dml/{ficha_id}").get_data(as_text=True)

@@ -48,26 +48,9 @@ def validar_secret_key(secret_key, en_render):
         )
 
 
-# #327: técnicos del ST de DML. Única fuente de la lista: ticket_nuevo.html
-# y dml_edit.html arman el <select> a partir de esta constante
-# (global de Jinja, ver app.py) y el backend rechaza cualquier otro valor.
-# Para sumar un técnico, agregarlo acá. Las fichas/tickets viejos con otro
-# texto no se migran: se siguen mostrando como están.
 # #375: largo mínimo de una contraseña (alta/edición de usuarios y "Cambiar mi contraseña")
 PASSWORD_MIN = 6
 
-# #412: los técnicos ya no están acá (antes TECNICOS_ST): se manejan desde
-# Admin → Listas, lista TECNICO (services/opciones.py).
-
-# #331: mano de obra de la ficha, una sola opción por ficha (opcional). Las
-# 5 primeras son las de la ficha en papel 2026 (se marcaban con una x);
-# "En garantía" la pidió David (2026-11-15). Única fuente de la lista: el
-# <select> de dml_edit.html (global de Jinja) y la validación de dml_edit().
-MANO_DE_OBRA_OPCIONES = [
-    "Módulo reparación base (3 hs) - máquina batería o neumática",
-    "Módulo reparación base (3 hs) - máquina manual",
-    "Costo presupuesto - máquina batería o neumática",
-    "Costo presupuesto - máquina manual",
-    "Sin cargo",
-    "En garantía",
-]
+# Los técnicos (#412, antes TECNICOS_ST) y las opciones de mano de obra
+# (#414, antes MANO_DE_OBRA_OPCIONES) ya no están acá: se manejan desde
+# Admin → Listas (services/opciones.py).
