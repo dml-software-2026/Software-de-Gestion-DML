@@ -11,11 +11,14 @@ agregarla a LISTAS y, si hace falta, su semilla a SEMILLAS.
 from CODIGO_FUENTE.extensions import get_db
 
 COMERCIAL = "COMERCIAL"
+TECNICO = "TECNICO"  # #412
 
-# clave -> cómo se muestra en Admin → Listas. "extra" es el nombre del dato
+# clave -> cómo se muestra en Admin → Listas ("pestana" = el título de su
+# pestaña, #412). "extra" es el nombre del dato
 # adicional (None si la lista no lo usa) y "extra_tipo" el tipo de <input>.
 LISTAS = {
     COMERCIAL: {
+        "pestana": "Comerciales",
         "nombre": "Comerciales de RAYPAC",
         "descripcion": "Desplegable \"Comercial Responsable\" del nuevo ingreso. El mail se completa solo.",
         "valor": "Nombre",
@@ -23,6 +26,13 @@ LISTAS = {
         "extra_tipo": "email",
         "extra_obligatorio": True,
         "extra_unico": True,  # dos comerciales no pueden tener el mismo mail
+    },
+    TECNICO: {
+        "pestana": "Técnicos",
+        "nombre": "Técnicos de DML",
+        "descripcion": "Desplegable \"Técnico responsable\" del ticket y de la ficha.",
+        "valor": "Nombre",
+        "extra": None,
     },
 }
 
@@ -40,6 +50,11 @@ SEMILLAS = {
         ("Paola Isanelli", "paola.isabelli@raypac.net"),  # sic: así figura en la planilla del cliente
         ("Romina Gamarra", "romina.gamarra@raypac.net"),
     ],
+    # #412: antes TECNICOS_ST en config.py
+    TECNICO: [
+        ("Ricardo", None),
+        ("David", None),
+    ],
 }
 
 
@@ -49,6 +64,11 @@ def opciones_de(lista, incluir_inactivas=False):
     if not incluir_inactivas:
         sql += " AND activo = TRUE"
     return get_db().execute(sql + " ORDER BY orden, valor", (lista,)).fetchall()
+
+
+def valores_de(lista):
+    """Solo los textos de las opciones activas, por orden (para un <select> sin dato extra)."""
+    return [f["valor"] for f in opciones_de(lista)]
 
 
 def opcion_activa(lista, valor):

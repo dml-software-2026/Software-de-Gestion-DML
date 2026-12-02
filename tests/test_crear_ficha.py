@@ -245,3 +245,25 @@ def test_pdf_formato_del_cliente(client, ingreso_con_ticket):
     # Sin textos de relleno en observaciones/diagnóstico vacíos
     assert "Ingreso reciente" not in texto
     assert "Pendiente" not in texto
+
+
+# --- #412: técnicos desde Admin → Listas ------------------------------------
+
+@necesita_db
+def test_ficha_con_tecnico_dado_de_baja_se_sigue_viendo_y_guardando(client, ingreso_con_ticket, opcion_qa):
+    raypac_id, _ = ingreso_con_ticket
+    client.post(f"/dml/new/{raypac_id}")
+    ficha_id = _fichas(raypac_id)[0]['id']
+    tecnico = opcion_qa("TECNICO")
+    _guardar(client, ficha_id, tecnico_resp=tecnico)
+    assert _fichas(raypac_id)[0]['tecnico_resp'] == tecnico
+
+    opcion_qa.dar_de_baja(tecnico)
+    html = client.get(f"/dml/{ficha_id}/edit").get_data(as_text=True)
+    assert f'<option value="{tecnico}" selected>{tecnico} (dato anterior)</option>' in html
+    _guardar(client, ficha_id, tecnico_resp=tecnico, n_ciclos="5")
+    assert _fichas(raypac_id)[0]['n_ciclos'] == 5  # guardó sin cambiar el técnico
+
+    otro = opcion_qa("TECNICO", activo=False)
+    _guardar(client, ficha_id, tecnico_resp=otro)
+    assert _fichas(raypac_id)[0]['tecnico_resp'] == tecnico  # no se puede elegir otro dado de baja

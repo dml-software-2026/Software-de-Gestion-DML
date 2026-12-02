@@ -247,3 +247,34 @@ def test_atras_va_a_inicio_en_pantallas_que_se_recargan(client, url):
 def test_atras_del_resto_sigue_usando_el_historial(client):
     loguear_como(client, "ADMIN")
     assert 'data-fijo' not in client.get("/admin/usuarios").get_data(as_text=True)
+
+
+@necesita_db
+def test_semilla_tiene_los_tecnicos_de_antes(client):
+    client.get("/login")  # las migraciones (y la semilla) corren en el primer request
+    tecnicos = {f['valor'] for f in consulta("SELECT valor FROM opciones WHERE lista = 'TECNICO'")}
+    assert {"Ricardo", "David"} <= tecnicos
+
+
+@necesita_db
+def test_admin_agrega_un_tecnico_sin_mail(client):
+    loguear_como(client, "ADMIN")
+    html = client.get("/admin/listas").get_data(as_text=True)
+    assert "Técnicos de DML" in html
+    nombre = f"{PREFIJO} Tecnico {int(time.time() * 1000)}"
+    client.post("/admin/listas/TECNICO/agregar", data={'valor': nombre})
+    fila = consulta("SELECT extra, activo FROM opciones WHERE lista = 'TECNICO' AND valor = %s", (nombre,))
+    consulta("DELETE FROM opciones WHERE lista = 'TECNICO' AND valor = %s", (nombre,))
+    assert fila and fila[0]['extra'] is None and fila[0]['activo']
+
+
+@necesita_db
+def test_una_pestana_por_lista_y_vuelve_a_la_misma(client):
+    loguear_como(client, "ADMIN")
+    html = client.get("/admin/listas").get_data(as_text=True)
+    for clave in ("COMERCIAL", "TECNICO"):
+        assert f'data-bs-target="#lista-{clave}"' in html
+        assert f'id="lista-{clave}" class="tab-pane' in html
+    # Después de guardar vuelve con el #lista-<CLAVE> para abrir esa pestaña
+    resp = client.post("/admin/listas/TECNICO/agregar", data={'valor': ""})
+    assert resp.headers['Location'].endswith("#lista-TECNICO")
