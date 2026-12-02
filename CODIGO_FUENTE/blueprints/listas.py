@@ -29,6 +29,12 @@ def _limpiar(texto):
     return " ".join((texto or "").split())
 
 
+def _normalizar_valor(config, valor):
+    """El valor sin espacios de más; en mayúscula si la lista lo pide (#413)."""
+    valor = _limpiar(valor)
+    return valor.upper() if config.get("mayusculas") else valor
+
+
 def _normalizar_extra(config, extra):
     """El dato extra sin espacios de más; los mails, en minúscula."""
     extra = _limpiar(extra) or None
@@ -43,6 +49,9 @@ def _validar(config, valor, extra):
         return f"El campo {config['valor']} es obligatorio."
     if len(valor) > VALOR_MAX:
         return f"{config['valor']} no puede tener más de {VALOR_MAX} caracteres."
+    for reservado in config.get("reservados", ()):
+        if valor.upper() == reservado or valor.upper().startswith(reservado + ":"):
+            return f"«{reservado}» es una opción fija del sistema: no se puede cargar en esta lista."
     if config["extra"]:
         if config.get("extra_obligatorio") and not extra:
             return f"El campo {config['extra']} es obligatorio."
@@ -90,7 +99,7 @@ def agregar(lista):
         flash("Esa lista no existe.", "error")
         return redirect(url_for("listas.listas"))
 
-    valor = _limpiar(request.form.get("valor"))
+    valor = _normalizar_valor(config, request.form.get("valor"))
     extra = _normalizar_extra(config, request.form.get("extra"))
     db = get_db()
     error = _validar(config, valor, extra) or _extra_repetido(db, lista, config, extra)
@@ -126,7 +135,7 @@ def editar(id):
         return redirect(url_for("listas.listas"))
 
     config = LISTAS[opcion["lista"]]
-    valor = _limpiar(request.form.get("valor"))
+    valor = _normalizar_valor(config, request.form.get("valor"))
     extra = _normalizar_extra(config, request.form.get("extra"))
     error = _validar(config, valor, extra) or _extra_repetido(db, opcion["lista"], config, extra, id)
     if error:

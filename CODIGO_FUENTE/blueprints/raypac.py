@@ -16,7 +16,7 @@ from CODIGO_FUENTE.extensions import get_db
 from CODIGO_FUENTE.services.avisos import marcar_visto, reiniciar_vistos
 from CODIGO_FUENTE.services.flujo import build_flow_steps
 from CODIGO_FUENTE.services.mail import get_destinatarios, send_mail
-from CODIGO_FUENTE.services.opciones import COMERCIAL, opcion_activa
+from CODIGO_FUENTE.services.opciones import COMERCIAL, MODELO_MAQUINA, TIPO_MAQUINA, opcion_activa
 from CODIGO_FUENTE.services.remito import normalizar_remito, numero_para_input
 
 raypac_bp = Blueprint("raypac", __name__, url_prefix="/raypac")
@@ -188,6 +188,14 @@ def raypac_new():
                     return render_template("raypac_form.html", clientes=_obtener_clientes(db))
                 modelo = f"{MODELO_OTRA}: {que_se_envia}"
                 tipo_maquina = TIPO_OTRA
+            # #413: el modelo y el tipo tienen que estar activos en Admin → Listas
+            # (antes se guardaba cualquier texto que llegara en el formulario)
+            elif modelo and not opcion_activa(MODELO_MAQUINA, modelo):
+                flash("Elegí un modelo de máquina de la lista.", "error")
+                return render_template("raypac_form.html", clientes=_obtener_clientes(db))
+            elif tipo_maquina and not opcion_activa(TIPO_MAQUINA, tipo_maquina):
+                flash("Elegí un tipo de máquina de la lista.", "error")
+                return render_template("raypac_form.html", clientes=_obtener_clientes(db))
 
             # Validación básica
             if not all([tipo_solicitud, cliente, numero_serie, modelo, tipo_maquina, comercial, mail_comercial]):
