@@ -12,6 +12,7 @@ from CODIGO_FUENTE.extensions import get_db
 
 COMERCIAL = "COMERCIAL"
 TECNICO = "TECNICO"  # #412
+MANO_DE_OBRA = "MANO_DE_OBRA"  # #414
 
 # clave -> cómo se muestra en Admin → Listas ("pestana" = el título de su
 # pestaña, #412). "extra" es el nombre del dato
@@ -34,6 +35,13 @@ LISTAS = {
         "valor": "Nombre",
         "extra": None,
     },
+    MANO_DE_OBRA: {
+        "pestana": "Mano de obra",
+        "nombre": "Mano de obra",
+        "descripcion": "Desplegable \"Mano de Obra\" de la ficha (opcional, una por ficha). Sale tal cual en el PDF.",
+        "valor": "Opción",
+        "extra": None,
+    },
 }
 
 # Valores iniciales de cada lista (los que estaban fijos en el código). Se
@@ -54,6 +62,16 @@ SEMILLAS = {
     TECNICO: [
         ("Ricardo", None),
         ("David", None),
+    ],
+    # #414: antes MANO_DE_OBRA_OPCIONES en config.py (#331). Las 5 primeras son
+    # las de la ficha en papel 2026; "En garantía" la pidió David (2026-11-15).
+    MANO_DE_OBRA: [
+        ("Módulo reparación base (3 hs) - máquina batería o neumática", None),
+        ("Módulo reparación base (3 hs) - máquina manual", None),
+        ("Costo presupuesto - máquina batería o neumática", None),
+        ("Costo presupuesto - máquina manual", None),
+        ("Sin cargo", None),
+        ("En garantía", None),
     ],
 }
 

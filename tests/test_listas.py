@@ -272,9 +272,16 @@ def test_admin_agrega_un_tecnico_sin_mail(client):
 def test_una_pestana_por_lista_y_vuelve_a_la_misma(client):
     loguear_como(client, "ADMIN")
     html = client.get("/admin/listas").get_data(as_text=True)
-    for clave in ("COMERCIAL", "TECNICO"):
+    for clave in ("COMERCIAL", "TECNICO", "MANO_DE_OBRA"):
         assert f'data-bs-target="#lista-{clave}"' in html
         assert f'id="lista-{clave}" class="tab-pane' in html
     # Después de guardar vuelve con el #lista-<CLAVE> para abrir esa pestaña
     resp = client.post("/admin/listas/TECNICO/agregar", data={'valor': ""})
     assert resp.headers['Location'].endswith("#lista-TECNICO")
+
+
+@necesita_db
+def test_semilla_tiene_la_mano_de_obra_de_antes(client):
+    client.get("/login")  # las migraciones (y la semilla) corren en el primer request
+    filas = consulta("SELECT valor FROM opciones WHERE lista = 'MANO_DE_OBRA' ORDER BY orden")
+    assert {"Sin cargo", "En garantía"} <= {f['valor'] for f in filas}
