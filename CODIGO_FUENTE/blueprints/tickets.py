@@ -4,6 +4,7 @@ from datetime import datetime
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 from markupsafe import escape
 
+from CODIGO_FUENTE.config import OPCIONES_ESTADO_PARTE, PARTE_OTROS, PARTES_EQUIPO
 from CODIGO_FUENTE.decorators import (
     get_current_user,
     log_action,
@@ -57,19 +58,15 @@ def ticket_nuevo(raypac_id):
             tecnico_responsable = request.form.get("tecnico_responsable", "").strip()
             observaciones = request.form.get("observaciones", "").strip()
 
-            # Componentes del estado del equipo
-            estado_equipo = request.form.get("estado_equipo", "BUENO")
-            carcaza = request.form.get("carcaza", "BUENO")
-            cubre_feedwheel = request.form.get("cubre_feedwheel", "BUENO")
-            mango = request.form.get("mango", "BUENO")
-            botones = request.form.get("botones", "BUENO")
-            motor_arrastre = request.form.get("motor_arrastre", "BUENO")
-            motor_sellado = request.form.get("motor_sellado", "BUENO")
-            cuchilla = request.form.get("cuchilla", "BUENO")
-            servo = request.form.get("servo", "BUENO")
-            rueda_arrastre = request.form.get("rueda_arrastre", "BUENO")
-            resorte_manija = request.form.get("resorte_manija", "BUENO")
-            otros = request.form.get("otros", "").strip()[:500]  # #330: texto libre
+            # Estado del equipo: una columna por parte (#409: la lista sale de
+            # PARTES_EQUIPO). Un valor que no es una opción válida queda BUENO.
+            partes = {}
+            for nombre, columna in PARTES_EQUIPO:
+                if nombre == PARTE_OTROS:
+                    partes[columna] = request.form.get(columna, "").strip()[:500]  # #330: texto libre
+                else:
+                    valor = request.form.get(columna, "BUENO")
+                    partes[columna] = valor if valor in OPCIONES_ESTADO_PARTE else "BUENO"
 
             # Validación
             if not tecnico_responsable:
@@ -83,21 +80,18 @@ def ticket_nuevo(raypac_id):
             # Generar número de ticket: TK-{serie}
             numero_ticket = generate_ticket_number(raypac['numero_serie'])
 
-            # Crear ticket sin ficha_id (será NULL hasta que se cree la ficha)
-            row = db.execute("""
+            # Crear ticket sin ficha_id (será NULL hasta que se cree la ficha).
+            # Los nombres de columna salen de PARTES_EQUIPO (config.py), no del form.
+            columnas_partes = ", ".join(partes)
+            marcas_partes = ", ".join(["%s"] * len(partes))
+            row = db.execute(f"""
                 INSERT INTO tickets
                 (numero_ticket, raypac_id, numero_serie, estado, ficha_id,
-                 fecha_ingreso, tecnico_responsable, observaciones,
-                 estado_equipo, carcaza, cubre_feedwheel, mango, botones,
-                 motor_arrastre, motor_sellado, cuchilla, servo,
-                 rueda_arrastre, resorte_manija, otros)
-                VALUES (%s, %s, %s, 'ACTIVO', NULL, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                 fecha_ingreso, tecnico_responsable, observaciones, {columnas_partes})
+                VALUES (%s, %s, %s, 'ACTIVO', NULL, %s, %s, %s, {marcas_partes})
                 RETURNING id
             """, (numero_ticket, raypac_id, raypac['numero_serie'],
-                  fecha_ingreso, tecnico_responsable, observaciones,
-                  estado_equipo, carcaza, cubre_feedwheel, mango, botones,
-                  motor_arrastre, motor_sellado, cuchilla, servo,
-                  rueda_arrastre, resorte_manija, otros)).fetchone()
+                  fecha_ingreso, tecnico_responsable, observaciones, *partes.values())).fetchone()
 
             db.commit()
 

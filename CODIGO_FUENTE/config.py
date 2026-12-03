@@ -54,3 +54,53 @@ PASSWORD_MIN = 6
 # Los técnicos (#412, antes TECNICOS_ST) y las opciones de mano de obra
 # (#414, antes MANO_DE_OBRA_OPCIONES) ya no están acá: se manejan desde
 # Admin → Listas (services/opciones.py).
+
+# #409: partes del "Estado del equipo", en el orden de la ficha modelo del
+# cliente. ÚNICA fuente de la lista: el alta del ticket, la creación y edición
+# de la ficha, la vista y el PDF salen de acá. (nombre que se ve, columna de
+# la tabla tickets). Para sumar una parte: agregarla acá (la columna nueva de
+# tickets la crea migrate_db sola). OTROS es texto libre (#330) y va última.
+PARTES_EQUIPO = [
+    ("ESTADO DEL EQUIPO", "estado_equipo"),
+    ("CARCAZA NARANJA", "carcaza"),
+    ("BASE NEGRA", "base_negra"),
+    ("TAPA RUEDA ARRASTRE", "cubre_feedwheel"),
+    ("BASE METÁLICA", "base_metalica"),
+    ("MANGO", "mango"),
+    ("BOTONES", "botones"),
+    ("PORTA BATERÍA", "porta_bateria"),
+    ("BATERÍA", "bateria"),
+    ("COVER", "cover"),
+    ("WEAR PLATE", "wear_plate"),
+    ("PLAQUETA BASE", "plaqueta_base"),
+    ("PLACA DIGITAL CARCAZA", "placa_digital_carcaza"),
+    ("MOTOR DE ARRASTRE", "motor_arrastre"),
+    ("MOTOR DE SOLDADO", "motor_sellado"),
+    ("CUCHILLA", "cuchilla"),
+    ("PLATINA DE SOLDADO ARRIBA", "platina_soldado_arriba"),
+    ("PLATINA DE SOLDADO ABAJO", "platina_soldado_abajo"),
+    ("PLATINA DE RUEDA DE ARRASTRE", "platina_rueda_arrastre"),
+    ("RUEDA DE ARRASTRE", "rueda_arrastre"),
+    ("SERVO", "servo"),
+    ("RESORTE", "resorte_manija"),
+    ("TORNILLOS", "tornillos"),
+    ("OTROS", "otros"),
+]
+PARTE_OTROS = "OTROS"
+
+# #409: nombres de antes -> nombre nuevo (misma parte, misma columna). Las
+# fichas cerradas o ya enviadas conservan el nombre viejo; las que seguían en
+# reparación se renombraron en la migración.
+PARTES_NOMBRES_VIEJOS = {
+    "CARCAZA": "CARCAZA NARANJA",
+    "CUBRE FEEDWHEEL": "TAPA RUEDA ARRASTRE",
+    "MOTOR DE SELLADO": "MOTOR DE SOLDADO",
+    "RESORTE DE MANIJA": "RESORTE",
+}
+
+# #409: estados que se pueden elegir para cada parte (los mismos para todas,
+# confirmado por el cliente). "POR INSPECCIONAR" = todavía sin revisar.
+OPCIONES_ESTADO_PARTE = [
+    "BUENO", "OK", "A PROBAR", "ROTO", "CON TORNILLOS FALTANTES", "FALTANTE", "DESGASTADA", "NO APLICA",
+]
+PARTE_SIN_REVISAR = "POR INSPECCIONAR"

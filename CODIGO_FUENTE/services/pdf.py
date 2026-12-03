@@ -18,9 +18,10 @@ from reportlab.platypus import (
     TableStyle,
 )
 
-from CODIGO_FUENTE.config import BASE_DIR
+from CODIGO_FUENTE.config import BASE_DIR, PARTES_EQUIPO
 from CODIGO_FUENTE.extensions import get_db
 from CODIGO_FUENTE.services.fechas import fecha_ddmmaaaa
+from CODIGO_FUENTE.services.partes import ordenar_partes
 from CODIGO_FUENTE.services.ubicacion_fisica import SIN_UBICACION
 
 # Mismo logo que usa la navbar de la app (INTERFAZ/static/logo.png) - #263.
@@ -92,7 +93,8 @@ def generar_pdf_ficha(ficha_id: int) -> bytes:
 
     raypac = db.execute("SELECT * FROM raypac_entries WHERE id = %s", (ficha['raypac_id'],)).fetchone()
     es_otra = bool(raypac) and (raypac['modelo_maquina'] or "").startswith("OTRA: ")  # #340: cargador, batería suelta
-    partes = db.execute("SELECT * FROM dml_partes WHERE ficha_id = %s ORDER BY id", (ficha_id,)).fetchall()
+    # #409: en el orden de la ficha modelo del cliente, igual que en pantalla
+    partes = ordenar_partes(db.execute("SELECT * FROM dml_partes WHERE ficha_id = %s", (ficha_id,)).fetchall())
     repuestos = db.execute("SELECT * FROM dml_repuestos WHERE ficha_id = %s", (ficha_id,)).fetchall()
 
     # Crear PDF
@@ -217,10 +219,11 @@ def generar_pdf_ficha(ficha_id: int) -> bytes:
                 estado_cell,
             ])
     else:
-        for i in range(12):
+        for _parte in PARTES_EQUIPO:  # #409: una fila vacía por parte
             parts_rows.append([_cell("", parts_cell_style), _cell("", parts_cell_style)])
 
-    parts_table = Table(parts_rows, colWidths=[3.5*inch, 3.6*inch])
+    # #409: con 24 partes la tabla puede seguir en la hoja 2: repite el encabezado
+    parts_table = Table(parts_rows, colWidths=[3.5*inch, 3.6*inch], repeatRows=1)
     parts_table.setStyle(TableStyle([
         ('GRID', (0, 0), (-1, -1), 1, colors.black),
         ('BACKGROUND', (0, 0), (-1, 0), colors.lightgrey),
