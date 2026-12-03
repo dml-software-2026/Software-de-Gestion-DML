@@ -380,6 +380,19 @@ CREATE TABLE tickets (
     rueda_arrastre TEXT DEFAULT 'BUENO',
     resorte_manija TEXT DEFAULT 'BUENO',
     otros TEXT DEFAULT 'BUENO',
+    -- #409: partes que se sumaron de la ficha modelo del cliente (ver PARTES_EQUIPO en config.py)
+    base_negra TEXT,
+    base_metalica TEXT,
+    porta_bateria TEXT,
+    bateria TEXT,
+    cover TEXT,
+    wear_plate TEXT,
+    plaqueta_base TEXT,
+    placa_digital_carcaza TEXT,
+    platina_soldado_arriba TEXT,
+    platina_soldado_abajo TEXT,
+    platina_rueda_arrastre TEXT,
+    tornillos TEXT,
     FOREIGN KEY (ficha_id) REFERENCES dml_fichas (id) ON DELETE CASCADE,
     FOREIGN KEY (raypac_id) REFERENCES raypac_entries (id)
 );
