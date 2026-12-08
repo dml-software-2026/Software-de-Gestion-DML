@@ -169,7 +169,7 @@
         <!-- FICHA -->
         <div class="content-section">
             <div class="label">📋 Ficha DML:</div>
-            <div class="value" style="font-weight: bold;">#{{ ticket.numero_ficha }}</div>
+            <div class="value" style="font-weight: bold;">{{ ('#' ~ (ticket.numero_ficha|nficha)) if ticket.numero_ficha is not none else ('En reparación' if ticket.ficha_id else 'Pendiente') }}</div>
         </div>
 
         <!-- ESTADO -->
@@ -237,7 +237,7 @@
         <!-- FICHA -->
         <div class="content-section">
             <div class="label">📋 Ficha DML:</div>
-            <div class="value" style="font-weight: bold;">#{{ ticket.numero_ficha }}</div>
+            <div class="value" style="font-weight: bold;">{{ ('#' ~ (ticket.numero_ficha|nficha)) if ticket.numero_ficha is not none else ('En reparación' if ticket.ficha_id else 'Pendiente') }}</div>
         </div>
 
         <!-- ESTADO -->

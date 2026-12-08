@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Editar Ficha DML #{{ ficha.numero_ficha }}{% endblock %}
+{% block title %}Editar Ficha DML {{ ('#' ~ (ficha.numero_ficha|nficha)) if ficha.numero_ficha is not none else ficha.numero_ticket }}{% endblock %}
 
 {% block content %}
 <div class="container mt-4" style="max-width: 1000px;">
@@ -17,7 +17,7 @@
        form_agregar_repuesto, form-mover-stock-<id>, form-eliminar-<id>)
        y los name= que lee el backend (parte_<idx>, estado_reparacion, etc.)
        quedan exactamente iguales. #}
-    <h2 class="mb-3"><i class="bi bi-wrench-adjustable"></i> Editar Ficha DML #{{ ficha.numero_ficha }}</h2>
+    <h2 class="mb-3"><i class="bi bi-wrench-adjustable"></i> Editar Ficha DML {% if ficha.numero_ficha is not none %}#{{ ficha.numero_ficha|nficha }}{% else %}<span class="badge bg-light text-dark border fw-normal align-middle" style="font-size: .55em;" title="El N° de ficha se asigna al enviarla a RAYPAC (lista para retirar)">N° de ficha sin asignar · {{ ficha.numero_ticket }}</span>{% endif %}</h2>
 
     {% include "_flow_tracker.html" %}
 
@@ -54,14 +54,16 @@
                 <div class="row mb-4">
                     <div class="col-md-6 mb-3 mb-md-0">
                         <label class="form-label fw-bold">Técnico Responsable del ST:</label>
-                        {# #327: la lista sale de TECNICOS_ST (config.py). Si la ficha es vieja y
-                           tiene otro texto, se muestra como opción extra para no perderlo al guardar. #}
+                        {# #327/#412: la lista sale de Admin → Listas (técnicos activos). Si la ficha
+                           tiene un técnico dado de baja u otro texto viejo, se muestra como opción
+                           extra para no perderlo al guardar. #}
+                        {% set tecnicos = valores_de('TECNICO') %}
                         <select class="form-select" name="tecnico_resp">
                             <option value="" {% if not ficha.tecnico_resp %}selected{% endif %}>Elegí el técnico</option>
-                            {% for t in tecnicos_st %}
+                            {% for t in tecnicos %}
                             <option value="{{ t }}" {% if ficha.tecnico_resp == t %}selected{% endif %}>{{ t }}</option>
                             {% endfor %}
-                            {% if ficha.tecnico_resp and ficha.tecnico_resp not in tecnicos_st %}
+                            {% if ficha.tecnico_resp and ficha.tecnico_resp not in tecnicos %}
                             <option value="{{ ficha.tecnico_resp }}" selected>{{ ficha.tecnico_resp }} (dato anterior)</option>
                             {% endif %}
                         </select>
@@ -104,26 +106,30 @@
                 <div class="bg-primary text-white fw-bold p-2 rounded mb-3">ESTADO DEL EQUIPO</div>
 
                 <div class="row mb-4">
+                    {# #409: el campo va por id de la parte (no por posición), así el orden
+                       en pantalla (el de la ficha modelo) no tiene que coincidir con el de la
+                       base. Opciones desde OPCIONES_ESTADO_PARTE; "Sin revisar" si todavía no
+                       se inspeccionó; un estado viejo que no está en la lista se conserva. #}
                     {% for parte in partes %}
-                    {% if parte.nombre_parte == 'OTROS' %}
+                    {% if parte.nombre_parte == parte_otros %}
                     {# #330: OTROS es texto libre y sale completo en la vista y el PDF #}
                     <div class="col-12 mb-3">
-                        <label class="form-label fw-bold" for="parte_{{ loop.index0 }}">OTROS:</label>
-                        <textarea name="parte_{{ loop.index0 }}" id="parte_{{ loop.index0 }}" class="form-control" rows="2" maxlength="500"
+                        <label class="form-label fw-bold" for="parte_{{ parte.id }}">OTROS:</label>
+                        <textarea name="parte_{{ parte.id }}" id="parte_{{ parte.id }}" class="form-control" rows="2" maxlength="500"
                                   placeholder="Otras observaciones del estado del equipo (opcional)">{{ parte.estado or '' }}</textarea>
                     </div>
                     {% else %}
+                    {% set sin_revisar = not parte.estado or parte.estado == parte_sin_revisar %}
                     <div class="col-md-6 mb-3">
-                        <label class="form-label fw-bold">{{ parte.nombre_parte }}:</label>
-                        <select name="parte_{{ loop.index0 }}" class="js-select-enhance">
-                            <option value="BUENO" {% if parte.estado == 'BUENO' or not parte.estado %}selected{% endif %}>BUENO</option>
-                            <option value="OK" {% if parte.estado == 'OK' %}selected{% endif %}>OK</option>
-                            <option value="A PROBAR" {% if parte.estado == 'A PROBAR' %}selected{% endif %}>A PROBAR</option>
-                            <option value="ROTO" {% if parte.estado == 'ROTO' %}selected{% endif %}>ROTO</option>
-                            <option value="CON TORNILLOS FALTANTES" {% if parte.estado == 'CON TORNILLOS FALTANTES' %}selected{% endif %}>CON TORNILLOS FALTANTES</option>
-                            <option value="FALTANTE" {% if parte.estado == 'FALTANTE' %}selected{% endif %}>FALTANTE</option>
-                            <option value="DESGASTADA" {% if parte.estado == 'DESGASTADA' %}selected{% endif %}>DESGASTADA</option>
-                            <option value="NO APLICA" {% if parte.estado == 'NO APLICA' %}selected{% endif %}>NO APLICA</option>
+                        <label class="form-label fw-bold" for="parte_{{ parte.id }}">{{ parte.nombre_parte }}:</label>
+                        <select name="parte_{{ parte.id }}" id="parte_{{ parte.id }}" class="js-select-enhance">
+                            <option value="" {% if sin_revisar %}selected{% endif %}>— Sin revisar —</option>
+                            {% for op in opciones_estado_parte %}
+                            <option value="{{ op }}" {% if parte.estado == op %}selected{% endif %}>{{ op }}</option>
+                            {% endfor %}
+                            {% if not sin_revisar and parte.estado not in opciones_estado_parte %}
+                            <option value="{{ parte.estado }}" selected>{{ parte.estado }} (dato anterior)</option>
+                            {% endif %}
                         </select>
                     </div>
                     {% endif %}
@@ -552,14 +558,19 @@
                 </div>
 
                 <div class="mb-4">
-                    {# #331: una sola opción por ficha, opcional. La lista sale de
-                       MANO_DE_OBRA_OPCIONES (config.py). #}
+                    {# #331/#414: una sola opción por ficha, opcional. La lista sale de
+                       Admin → Listas (opciones activas); si la ficha tiene una que se
+                       dio de baja, se muestra como opción extra para no perderla. #}
+                    {% set manos_de_obra = valores_de('MANO_DE_OBRA') %}
                     <label class="form-label fw-bold" for="mano_de_obra">Mano de Obra:</label>
                     <select form="form_ficha" class="form-select" name="mano_de_obra" id="mano_de_obra">
                         <option value="" {% if not ficha.mano_de_obra %}selected{% endif %}>No aplica</option>
-                        {% for op in mano_de_obra_opciones %}
+                        {% for op in manos_de_obra %}
                         <option value="{{ op }}" {% if ficha.mano_de_obra == op %}selected{% endif %}>{{ op }}</option>
                         {% endfor %}
+                        {% if ficha.mano_de_obra and ficha.mano_de_obra not in manos_de_obra %}
+                        <option value="{{ ficha.mano_de_obra }}" selected>{{ ficha.mano_de_obra }} (dato anterior)</option>
+                        {% endif %}
                     </select>
                 </div>
 

@@ -16,6 +16,7 @@ from CODIGO_FUENTE.blueprints.auth import auth_bp
 from CODIGO_FUENTE.blueprints.dml import dml_bp
 from CODIGO_FUENTE.blueprints.envios import envios_bp
 from CODIGO_FUENTE.blueprints.estadisticas import estadisticas_bp
+from CODIGO_FUENTE.blueprints.listas import listas_bp
 from CODIGO_FUENTE.blueprints.notificaciones import notificaciones_bp
 from CODIGO_FUENTE.blueprints.pedidos import pedidos_bp
 from CODIGO_FUENTE.blueprints.raypac import raypac_bp
@@ -23,14 +24,18 @@ from CODIGO_FUENTE.blueprints.stock import stock_bp
 from CODIGO_FUENTE.blueprints.tickets import tickets_bp
 from CODIGO_FUENTE.config import (
     BASE_DIR,
-    MANO_DE_OBRA_OPCIONES,
-    TECNICOS_ST,
+    OPCIONES_ESTADO_PARTE,
+    PARTE_OTROS,
+    PARTE_SIN_REVISAR,
+    PARTES_EQUIPO,
     Config,
     validar_secret_key,
 )
 from CODIGO_FUENTE.decorators import get_current_user_jinja
 from CODIGO_FUENTE.extensions import close_db, get_db, init_db, preparar_base
 from CODIGO_FUENTE.services.fechas import fecha_ddmmaaaa
+from CODIGO_FUENTE.services.numeracion import formato_ficha
+from CODIGO_FUENTE.services.opciones import opciones_de, valores_de
 from CODIGO_FUENTE.services.stock import get_alert_badge
 
 # Nivel configurable por entorno: en Render se puede setear LOG_LEVEL=DEBUG
@@ -56,10 +61,15 @@ app.jinja_env.globals.update(
     get_current_user=get_current_user_jinja,
     get_alert_badge=get_alert_badge,
     current_year=lambda: datetime.now().year,
-    tecnicos_st=TECNICOS_ST,  # #327
-    mano_de_obra_opciones=MANO_DE_OBRA_OPCIONES,  # #331
+    opciones_de=opciones_de,  # #400: {% for c in opciones_de('COMERCIAL') %}
+    valores_de=valores_de,  # #412: {% for t in valores_de('TECNICO') %}
+    partes_equipo=PARTES_EQUIPO,  # #409
+    opciones_estado_parte=OPCIONES_ESTADO_PARTE,
+    parte_otros=PARTE_OTROS,
+    parte_sin_revisar=PARTE_SIN_REVISAR,
 )
 app.jinja_env.filters['fecha'] = fecha_ddmmaaaa  # #332: {{ valor|fecha }} -> dd/mm/aaaa
+app.jinja_env.filters['nficha'] = formato_ficha  # #407: {{ n|nficha }} -> 0000883 / Sin asignar
 
 # Cerrar la conexión a la BD al final de cada request
 app.teardown_appcontext(close_db)
@@ -76,6 +86,7 @@ app.register_blueprint(estadisticas_bp)
 app.register_blueprint(api_bp)
 app.register_blueprint(notificaciones_bp)
 app.register_blueprint(pedidos_bp)
+app.register_blueprint(listas_bp)  # #400
 
 # #380: protección CSRF. Todo POST tiene que traer el token de la sesión:
 # campo oculto {{ csrf_token() }} en cada <form method="POST"> o header

@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+
+{# Cada cambio recarga esta misma página: "Atrás" va directo a Inicio en vez
+   de recorrer una por una las recargas en el historial. #}
+{% set atras_url = url_for('auth.index') %}
+
+{% block title %}Listas{% endblock %}
+
+{% block content %}
+{# #400 (issue padre #411): listas que ADMIN maneja sin tocar el código. Las
+   opciones no se borran, se dan de baja: los registros viejos guardan el
+   texto y se siguen viendo igual. #}
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-lg-10 offset-lg-1">
+            <div class="card shadow-lg">
+                <div class="card-header bg-primary text-white">
+                    <h3 class="mb-0"><i class="bi bi-list-ul"></i> Listas</h3>
+                    <p class="mb-0">Las opciones de los desplegables. Dar de baja una opción la saca del desplegable, pero los registros que ya la tenían cargada no cambian.</p>
+                </div>
+                <div class="card-body">
+                    {# #412: una pestaña por lista. Después de guardar se vuelve a la
+                       misma: el redirect trae #lista-<CLAVE> y el script de abajo la abre. #}
+                    <ul class="nav nav-tabs flex-wrap mb-3" role="tablist">
+                        {% for clave, config, filas in secciones %}
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link{{ ' active' if loop.first }}" id="tab-{{ clave }}" type="button"
+                                    data-bs-toggle="tab" data-bs-target="#lista-{{ clave }}" role="tab"
+                                    aria-controls="lista-{{ clave }}" aria-selected="{{ 'true' if loop.first else 'false' }}">
+                                {{ config.pestana }}
+                                <span class="badge rounded-pill bg-secondary ms-1">{{ filas | selectattr('activo') | list | length }}</span>
+                            </button>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    <div class="tab-content">
+                    {% for clave, config, filas in secciones %}
+                    <section id="lista-{{ clave }}" class="tab-pane fade{{ ' show active' if loop.first }}" role="tabpanel" aria-labelledby="tab-{{ clave }}">
+                        <h5 class="mt-2 mb-1">{{ config.nombre }}</h5>
+                        <p class="text-muted small mb-2">{{ config.descripcion }}</p>
+
+                        {% if filas %}
+                        <div class="table-responsive">
+                            <table class="table table-sm align-middle mb-2">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th style="width: 4.5rem;">Orden</th>
+                                        <th>{{ config.valor }}</th>
+                                        {% if config.extra %}<th>{{ config.extra }}</th>{% endif %}
+                                        <th>Estado</th>
+                                        <th class="text-end">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for f in filas %}
+                                    <tr class="{{ '' if f.activo else 'text-muted' }}">
+                                        <td class="text-nowrap">
+                                            <form method="POST" action="{{ url_for('listas.mover', id=f.id) }}" class="d-inline">
+                                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                <input type="hidden" name="direccion" value="subir">
+                                                <button type="submit" class="btn btn-link btn-sm p-0" title="Subir" {{ 'disabled' if loop.first }}>
+                                                    <i class="bi bi-arrow-up"></i>
+                                                </button>
+                                            </form>
+                                            <form method="POST" action="{{ url_for('listas.mover', id=f.id) }}" class="d-inline">
+                                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                <input type="hidden" name="direccion" value="bajar">
+                                                <button type="submit" class="btn btn-link btn-sm p-0" title="Bajar" {{ 'disabled' if loop.last }}>
+                                                    <i class="bi bi-arrow-down"></i>
+                                                </button>
+                                            </form>
+                                        </td>
+                                        <td>{{ f.valor }}</td>
+                                        {% if config.extra %}<td class="text-break">{{ f.extra or '' }}</td>{% endif %}
+                                        <td>
+                                            {% if f.activo %}
+                                            <span class="badge bg-success">Activo</span>
+                                            {% else %}
+                                            <span class="badge bg-secondary">Dado de baja</span>
+                                            {% endif %}
+                                        </td>
+                                        <td class="text-end text-nowrap">
+                                            <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="collapse"
+                                                    data-bs-target="#editar-{{ f.id }}" title="Editar">
+                                                <i class="bi bi-pencil"></i>
+                                            </button>
+                                            <form method="POST" action="{{ url_for('listas.toggle', id=f.id) }}" class="d-inline">
+                                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                {% if f.activo %}
+                                                <button type="submit" class="btn btn-outline-secondary btn-sm">Dar de baja</button>
+                                                {% else %}
+                                                <button type="submit" class="btn btn-outline-success btn-sm">Activar</button>
+                                                {% endif %}
+                                            </form>
+                                        </td>
+                                    </tr>
+                                    <tr class="collapse" id="editar-{{ f.id }}">
+                                        <td colspan="{{ 5 if config.extra else 4 }}" class="bg-light">
+                                            <form method="POST" action="{{ url_for('listas.editar', id=f.id) }}" class="row g-2 align-items-end">
+                                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                <div class="col-md-5">
+                                                    <label class="form-label small mb-0" for="valor-{{ f.id }}">{{ config.valor }}</label>
+                                                    <input type="text" class="form-control form-control-sm" id="valor-{{ f.id }}" name="valor"
+                                                           value="{{ f.valor }}" maxlength="{{ valor_max }}" required>
+                                                </div>
+                                                {% if config.extra %}
+                                                <div class="col-md-5">
+                                                    <label class="form-label small mb-0" for="extra-{{ f.id }}">{{ config.extra }}</label>
+                                                    <input type="{{ config.extra_tipo or 'text' }}" class="form-control form-control-sm" id="extra-{{ f.id }}"
+                                                           name="extra" value="{{ f.extra or '' }}" {{ 'required' if config.extra_obligatorio }}>
+                                                </div>
+                                                {% endif %}
+                                                <div class="col-md-2">
+                                                    <button type="submit" class="btn btn-primary btn-sm w-100">Guardar</button>
+                                                </div>
+                                                <div class="col-12">
+                                                    <small class="text-muted">Los registros que ya lo tenían cargado conservan el dato viejo.</small>
+                                                </div>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <p class="text-muted">Todavía no hay opciones cargadas.</p>
+                        {% endif %}
+
+                        <form method="POST" action="{{ url_for('listas.agregar', lista=clave) }}" class="row g-2 align-items-end">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <div class="{{ 'col-md-5' if config.extra else 'col-md-10' }}">
+                                <label for="nuevo-valor-{{ clave }}" class="form-label">{{ config.valor }}</label>
+                                <input type="text" class="form-control" id="nuevo-valor-{{ clave }}" name="valor"
+                                       maxlength="{{ valor_max }}" required>
+                            </div>
+                            {% if config.extra %}
+                            <div class="col-md-5">
+                                <label for="nuevo-extra-{{ clave }}" class="form-label">{{ config.extra }}</label>
+                                <input type="{{ config.extra_tipo or 'text' }}" class="form-control" id="nuevo-extra-{{ clave }}"
+                                       name="extra" {{ 'required' if config.extra_obligatorio }}>
+                            </div>
+                            {% endif %}
+                            <div class="col-md-2">
+                                <button type="submit" class="btn btn-success w-100"><i class="bi bi-plus-lg"></i> Agregar</button>
+                            </div>
+                        </form>
+                    </section>
+                    {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+// #412: abre la pestaña que viene en el #lista-<CLAVE> de la URL (después de
+// guardar) y, al cambiar de pestaña, lo actualiza sin sumar al historial.
+(function () {
+  const abrir = function (hash) {
+    const boton = hash && document.querySelector('[data-bs-target="' + hash + '"]');
+    if (boton) bootstrap.Tab.getOrCreateInstance(boton).show();
+  };
+  document.addEventListener('DOMContentLoaded', function () {
+    abrir(location.hash);
+    if (location.hash) window.scrollTo(0, 0);  // que no salte hasta la mitad de la página
+    document.querySelectorAll('[data-bs-toggle="tab"]').forEach(function (boton) {
+      boton.addEventListener('shown.bs.tab', function () {
+        history.replaceState(null, '', boton.dataset.bsTarget);
+      });
+    });
+  });
+})();
+</script>
+{% endblock %}

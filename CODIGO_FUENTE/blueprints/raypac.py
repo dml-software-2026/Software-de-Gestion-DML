@@ -16,6 +16,7 @@ from CODIGO_FUENTE.extensions import get_db
 from CODIGO_FUENTE.services.avisos import marcar_visto, reiniciar_vistos
 from CODIGO_FUENTE.services.flujo import build_flow_steps
 from CODIGO_FUENTE.services.mail import get_destinatarios, send_mail
+from CODIGO_FUENTE.services.opciones import COMERCIAL, MODELO_MAQUINA, TIPO_MAQUINA, opcion_activa
 from CODIGO_FUENTE.services.remito import normalizar_remito, numero_para_input
 
 raypac_bp = Blueprint("raypac", __name__, url_prefix="/raypac")
@@ -27,6 +28,22 @@ TIPO_OTRA = "OTRO"
 
 
 CODIGO_DESFREEZE_AYUDA = "los últimos 4 dígitos del remito"
+
+
+def _comercial_y_mail(comercial, entry=None):
+    """(comercial, mail) a guardar, o (None, None) si no es válido.
+
+    #400: el comercial tiene que estar activo en Admin → Listas, y el mail
+    sale de ahí (no del formulario, que es de solo lectura pero se puede
+    tocar). Al editar, se acepta dejar el comercial que el ingreso ya tenía
+    aunque se haya dado de baja, con su mail de siempre.
+    """
+    opcion = opcion_activa(COMERCIAL, comercial)
+    if opcion:
+        return opcion["valor"], opcion["extra"]
+    if entry and comercial and comercial == entry["comercial"]:
+        return entry["comercial"], entry["mail_comercial"]
+    return None, None
 
 
 def codigos_desfreeze(numero_remito):
@@ -153,8 +170,7 @@ def raypac_new():
             numero_bateria = request.form.get("numero_bateria") or "NO APLICA"
             numero_cargador = request.form.get("numero_cargador") or "NO APLICA"
             diagnostico = request.form.get("diagnostico_ingreso")
-            comercial = request.form.get("comercial")
-            mail_comercial = request.form.get("mail_comercial")
+            comercial, mail_comercial = _comercial_y_mail(request.form.get("comercial"))
             contacto_cliente = request.form.get("contacto_cliente")
             email_cliente = request.form.get("email_cliente")
             guardar_cliente_nuevo = request.form.get("guardar_cliente_nuevo") == "1"
@@ -172,6 +188,14 @@ def raypac_new():
                     return render_template("raypac_form.html", clientes=_obtener_clientes(db))
                 modelo = f"{MODELO_OTRA}: {que_se_envia}"
                 tipo_maquina = TIPO_OTRA
+            # #413: el modelo y el tipo tienen que estar activos en Admin → Listas
+            # (antes se guardaba cualquier texto que llegara en el formulario)
+            elif modelo and not opcion_activa(MODELO_MAQUINA, modelo):
+                flash("Elegí un modelo de máquina de la lista.", "error")
+                return render_template("raypac_form.html", clientes=_obtener_clientes(db))
+            elif tipo_maquina and not opcion_activa(TIPO_MAQUINA, tipo_maquina):
+                flash("Elegí un tipo de máquina de la lista.", "error")
+                return render_template("raypac_form.html", clientes=_obtener_clientes(db))
 
             # Validación básica
             if not all([tipo_solicitud, cliente, numero_serie, modelo, tipo_maquina, comercial, mail_comercial]):
@@ -296,11 +320,14 @@ def raypac_edit(id):
             cliente = request.form.get("cliente")
             numero_serie = request.form.get("numero_serie")
             diagnostico = request.form.get("diagnostico_ingreso")
-            comercial = request.form.get("comercial")
-            mail_comercial = request.form.get("mail_comercial")
+            comercial, mail_comercial = _comercial_y_mail(request.form.get("comercial"), entry)
             contacto_cliente = request.form.get("contacto_cliente")
             email_cliente = request.form.get("email_cliente")
             guardar_cliente_nuevo = request.form.get("guardar_cliente_nuevo") == "1"
+
+            if not comercial:
+                flash("Elegí un comercial de la lista.", "error")
+                return render_template("raypac_form.html", entry=entry, edit=True, clientes=_obtener_clientes(db))
 
             db.execute("""
                 UPDATE raypac_entries

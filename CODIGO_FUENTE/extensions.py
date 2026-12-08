@@ -309,6 +309,40 @@ def migrate_db():
         print(f"[MIGRATION] ⚠️  Error creando tabla clientes: {e}")
         db.rollback()
 
+    # Migración: Tabla opciones (#400/#411): listas que ADMIN maneja desde
+    # Admin → Listas (comerciales, y después técnicos, modelos, etc.).
+    try:
+        print("[MIGRATION] Verificando tabla opciones...")
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS opciones (
+                id SERIAL PRIMARY KEY,
+                lista TEXT NOT NULL,
+                valor TEXT NOT NULL,
+                extra TEXT,
+                activo BOOLEAN NOT NULL DEFAULT TRUE,
+                orden INTEGER NOT NULL DEFAULT 0,
+                created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE (lista, valor)
+            )
+        """)
+        # Semilla solo si la lista está vacía: si ADMIN después renombra o da
+        # de baja a alguien, no vuelve a aparecer en el próximo arranque.
+        from CODIGO_FUENTE.services.opciones import SEMILLAS
+        for lista, filas in SEMILLAS.items():
+            if db.execute("SELECT 1 FROM opciones WHERE lista = %s LIMIT 1", (lista,)).fetchone():
+                continue
+            execute_values(
+                db.cursor(),
+                "INSERT INTO opciones (lista, valor, extra, orden) VALUES %s ON CONFLICT (lista, valor) DO NOTHING",
+                [(lista, valor, extra, orden) for orden, (valor, extra) in enumerate(filas, start=1)],
+            )
+        db.commit()
+        print("[MIGRATION] ✅ Tabla opciones verificada")
+
+    except Exception as e:
+        print(f"[MIGRATION] ⚠️  Error creando tabla opciones: {e}")
+        db.rollback()
+
     # Migración: Tabla usuarios_notificaciones (destinatarios del mail de
     # stock crítico, #59) - ver #161, nunca había estado en el schema
     # versionado aunque el código que la usa ya está mergeado.
@@ -521,7 +555,7 @@ def migrate_db():
         # ficha recién se cierra (is_closed) con el OK de recepción de RAYPAC.
         # Las fichas ya cerradas antes del #333 se marcan como enviadas (no se
         # reabren): quedan entregadas, igual que antes.
-        # #331: mano de obra (una de MANO_DE_OBRA_OPCIONES, o NULL)
+        # #331: mano de obra (una opción de la lista MANO_DE_OBRA, #414, o NULL)
         if "mano_de_obra" not in column_names:
             db.execute("ALTER TABLE dml_fichas ADD COLUMN IF NOT EXISTS mano_de_obra TEXT")
         if "enviada_raypac_at" not in column_names:
@@ -540,6 +574,15 @@ def migrate_db():
             db.execute("ALTER TABLE dml_fichas ADD COLUMN IF NOT EXISTS pago_raypac TEXT NOT NULL DEFAULT 'DEBE'")
         if "pago_tecnico" not in column_names:
             db.execute("ALTER TABLE dml_fichas ADD COLUMN IF NOT EXISTS pago_tecnico TEXT NOT NULL DEFAULT 'DEBE'")
+        # #407: el N° de ficha se asigna al enviarla a RAYPAC, así que una
+        # ficha abierta puede no tenerlo. Solo cambia el constraint (no toca
+        # filas); UNIQUE en Postgres admite varios NULL.
+        if db.execute("""
+            SELECT 1 FROM information_schema.columns
+            WHERE table_name = 'dml_fichas' AND column_name = 'numero_ficha' AND is_nullable = 'NO'
+        """).fetchone():
+            db.execute("ALTER TABLE dml_fichas ALTER COLUMN numero_ficha DROP NOT NULL")
+            print("[MIGRATION] numero_ficha ahora admite NULL (#407)")
 
         db.commit()
         print("[MIGRATION] ✅ Campos de acuse de recibo verificados")
@@ -576,16 +619,14 @@ def migrate_db():
                 db.execute(f"ALTER TABLE tickets ADD COLUMN IF NOT EXISTS {campo} TEXT")
                 print(f"[MIGRATION] ✅ Columna {campo} agregada a tickets")
 
-        # Componentes del estado del equipo
-        componentes = [
-            "estado_equipo", "carcaza", "cubre_feedwheel", "mango", "botones",
-            "motor_arrastre", "motor_sellado", "cuchilla", "servo",
-            "rueda_arrastre", "resorte_manija", "otros",
-        ]
-
-        for componente in componentes:
+        # Componentes del estado del equipo: una columna por parte (#409: la
+        # lista sale de PARTES_EQUIPO en config.py). Las 12 de siempre ya
+        # existen con DEFAULT 'BUENO'; las nuevas van sin default (NULL = un
+        # ticket de antes, que no las inspeccionó).
+        from CODIGO_FUENTE.config import PARTES_EQUIPO
+        for _nombre, componente in PARTES_EQUIPO:
             if componente not in cols_tickets:
-                db.execute(f"ALTER TABLE tickets ADD COLUMN IF NOT EXISTS {componente} TEXT DEFAULT 'BUENO'")
+                db.execute(f"ALTER TABLE tickets ADD COLUMN IF NOT EXISTS {componente} TEXT")
                 print(f"[MIGRATION] ✅ Columna {componente} agregada a tickets")
 
         # Postgres permite modificar el constraint NOT NULL directamente,
@@ -598,6 +639,21 @@ def migrate_db():
 
     except Exception as e:
         print(f"[MIGRATION] ⚠️  Error en migración de flujo: {e}")
+        db.rollback()
+
+    # Migración #409: las fichas que siguen en reparación (no enviadas a
+    # RAYPAC) pasan a la lista nueva de partes: se renombran las 4 que
+    # cambiaron de nombre y se agregan las que faltan, sin revisar. Las
+    # cerradas o ya enviadas quedan como se inspeccionaron. Son dos consultas
+    # para todas las fichas juntas (en Render cada consulta tarda, ver #390),
+    # y se pueden repetir sin duplicar nada.
+    try:
+        from CODIGO_FUENTE.services.partes import actualizar_fichas_abiertas
+        actualizar_fichas_abiertas(db)
+        db.commit()
+        print("[MIGRATION] ✅ Fichas en reparación con la lista nueva de partes (#409)")
+    except Exception as e:
+        print(f"[MIGRATION] ⚠️  Error pasando las fichas abiertas a las partes nuevas: {e}")
         db.rollback()
 
     # Migración: Agregar tipo_entrega a envios_repuestos
@@ -651,11 +707,15 @@ def migrate_db():
 def _huella_migraciones():
     """Huella de los archivos que definen migraciones y datos iniciales:
     cambia sola cuando alguien toca migrate_db() o el seed (o la
-    normalización de ubicaciones físicas que usa una migración, #309)."""
+    normalización de ubicaciones físicas que usa una migración, #309, o las
+    semillas de Admin → Listas, #400)."""
     h = hashlib.sha256()
     base = os.path.dirname(os.path.abspath(__file__))
     for archivo in ("extensions.py", os.path.join("services", "seed.py"),
-                    os.path.join("services", "ubicacion_fisica.py")):
+                    os.path.join("services", "ubicacion_fisica.py"),
+                    os.path.join("services", "opciones.py"),
+                    os.path.join("services", "partes.py"),  # #409: fichas abiertas -> partes nuevas
+                    "config.py"):  # #409: PARTES_EQUIPO define columnas de tickets
         with open(os.path.join(base, archivo), "rb") as f:
             h.update(f.read().replace(bytes([13, 10]), bytes([10])))  # CRLF -> LF
     return h.hexdigest()

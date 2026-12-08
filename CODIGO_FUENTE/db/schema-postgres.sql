@@ -45,6 +45,19 @@ CREATE TABLE clientes (
     nombre TEXT NOT NULL UNIQUE,
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Listas que ADMIN maneja desde Admin → Listas (#400/#411): comerciales, etc.
+-- No se borran filas, se desactivan. La semilla la carga migrate_db().
+CREATE TABLE opciones (
+    id SERIAL PRIMARY KEY,
+    lista TEXT NOT NULL,
+    valor TEXT NOT NULL,
+    extra TEXT,
+    activo BOOLEAN NOT NULL DEFAULT TRUE,
+    orden INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (lista, valor)
+);
  
 CREATE TABLE matriz_repuestos (
     id SERIAL PRIMARY KEY,
@@ -241,7 +254,7 @@ CREATE TABLE pedidos_repuestos_detalles (
 -- que a su vez depende de dml_fichas(id) -> se agrega al final con ALTER TABLE.
 CREATE TABLE dml_fichas (
     id SERIAL PRIMARY KEY,
-    numero_ficha INTEGER UNIQUE NOT NULL,
+    numero_ficha INTEGER UNIQUE,  -- #407: NULL hasta que se envía a RAYPAC
     raypac_id INTEGER NOT NULL,
     fecha_ingreso DATE,
     tecnico TEXT NOT NULL,
@@ -253,7 +266,7 @@ CREATE TABLE dml_fichas (
     n_ciclos INTEGER,
     mecanizado_adic TEXT,
     horas_adic REAL,
-    mano_de_obra TEXT,  -- #331: una de MANO_DE_OBRA_OPCIONES (config.py)
+    mano_de_obra TEXT,  -- #331: una opción de la lista MANO_DE_OBRA (Admin → Listas, #414)
     tipo_trabajo TEXT NOT NULL DEFAULT 'REPARACIÓN',
     tecnico_resp TEXT NOT NULL,
     fecha_egreso DATE,
@@ -367,6 +380,19 @@ CREATE TABLE tickets (
     rueda_arrastre TEXT DEFAULT 'BUENO',
     resorte_manija TEXT DEFAULT 'BUENO',
     otros TEXT DEFAULT 'BUENO',
+    -- #409: partes que se sumaron de la ficha modelo del cliente (ver PARTES_EQUIPO en config.py)
+    base_negra TEXT,
+    base_metalica TEXT,
+    porta_bateria TEXT,
+    bateria TEXT,
+    cover TEXT,
+    wear_plate TEXT,
+    plaqueta_base TEXT,
+    placa_digital_carcaza TEXT,
+    platina_soldado_arriba TEXT,
+    platina_soldado_abajo TEXT,
+    platina_rueda_arrastre TEXT,
+    tornillos TEXT,
     FOREIGN KEY (ficha_id) REFERENCES dml_fichas (id) ON DELETE CASCADE,
     FOREIGN KEY (raypac_id) REFERENCES raypac_entries (id)
 );
