@@ -456,8 +456,13 @@ a:focus-visible > .home-card i {
     }
 }
 
-/* Tablas con muchas columnas (RAYPAC, Entregadas): letra un poco más chica
-   para que entren en una notebook sin scroll horizontal. */
-.tabla-compacta {
-    font-size: 0.875rem;
+/* Tablas con muchas columnas (RAYPAC, Entregadas): mismo ancho que el resto
+   de las listas (.container) y letra normal. Para que entren, los badges y
+   los títulos pueden partirse en 2 renglones en vez de estirar la columna. */
+.tabla-ajustada th,
+.tabla-ajustada .badge {
+    white-space: normal;
+}
+.tabla-ajustada th {
+    vertical-align: middle;
 }
