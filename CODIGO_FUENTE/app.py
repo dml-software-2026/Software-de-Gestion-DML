@@ -30,6 +30,7 @@ from CODIGO_FUENTE.config import (
 from CODIGO_FUENTE.decorators import get_current_user_jinja
 from CODIGO_FUENTE.extensions import close_db, get_db, init_db, preparar_base
 from CODIGO_FUENTE.services.fechas import fecha_ddmmaaaa
+from CODIGO_FUENTE.services.numeracion import formato_ficha
 from CODIGO_FUENTE.services.opciones import opciones_de, valores_de
 from CODIGO_FUENTE.services.stock import get_alert_badge
 
@@ -60,6 +61,7 @@ app.jinja_env.globals.update(
     valores_de=valores_de,  # #412: {% for t in valores_de('TECNICO') %}
 )
 app.jinja_env.filters['fecha'] = fecha_ddmmaaaa  # #332: {{ valor|fecha }} -> dd/mm/aaaa
+app.jinja_env.filters['nficha'] = formato_ficha  # #407: {{ n|nficha }} -> 0000883 / Sin asignar
 
 # Cerrar la conexión a la BD al final de cada request
 app.teardown_appcontext(close_db)

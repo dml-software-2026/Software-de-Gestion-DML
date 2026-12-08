@@ -66,7 +66,7 @@
             <tbody>
                 {% for ficha in fichas %}
                 <tr>
-                    <td style="color: black;"><strong>#{{ ficha.numero_ficha }}</strong></td>
+                    <td style="color: black;">{% if ficha.numero_ficha is not none %}<strong>#{{ ficha.numero_ficha|nficha }}</strong>{% else %}<span class="badge bg-light text-dark border fw-normal" title="Se asigna al enviarla a RAYPAC">Sin asignar</span>{% endif %}</td>
                     <td style="color: black;">{{ ficha.cliente }}</td>
                     <td style="color: black;"><code>{{ ficha.numero_serie }}</code></td>
                     <td style="color: black;"><code>{{ ficha.numero_ticket or '-' }}</code></td>

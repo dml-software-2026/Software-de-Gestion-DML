@@ -80,8 +80,8 @@
                         <div class="col-md-6">
                             <p><strong>Ficha DML:</strong></p>
                             <p style="font-size: 18px; font-weight: bold; color: #2c3e50;">
-                                {% if ticket.numero_ficha %}
-                                    #{{ '%07d' % ticket.numero_ficha }}
+                                {% if ticket.ficha_id %}
+                                    {{ ('#' ~ (ticket.numero_ficha|nficha)) if ticket.numero_ficha is not none else 'En reparación (N° se asigna al terminar)' }}
                                 {% else %}
                                     <span class="badge bg-warning text-dark">Pendiente de creación</span>
                                 {% endif %}
@@ -102,7 +102,7 @@
             </div>
 
             <!-- INFORMACIÓN DE REPARACIÓN -->
-            {% if ticket.numero_ficha %}
+            {% if ticket.ficha_id %}
             <div class="row mb-4">
                 <div class="col-md-6">
                     <div class="card">
@@ -131,7 +131,7 @@
             {% endif %}
 
             <!-- INFORMACIÓN ADICIONAL -->
-            {% if not ticket.numero_ficha %}
+            {% if not ticket.ficha_id %}
             <div class="alert alert-info">
                 <h5>ℹ️ Ticket en espera de revisión</h5>
                 <p>Este equipo ha sido recibido y está pendiente de que el técnico de DML cree la ficha de reparación.</p>
@@ -181,7 +181,7 @@
                 <a href="{{ url_for('tickets.tickets_list') }}" class="btn btn-secondary">
                     <i class="bi bi-arrow-left"></i> Volver a Tickets
                 </a>
-                {% if ticket.numero_ficha %}
+                {% if ticket.ficha_id %}
                 <a href="{{ url_for('dml.dml_view', id=ticket.ficha_id) }}" class="btn btn-primary">
                     <i class="bi bi-file-earmark-text"></i> Ver Ficha Completa <i class="bi bi-arrow-right"></i>
                 </a>

@@ -234,8 +234,9 @@ def test_pdf_formato_del_cliente(client, ingreso_con_ticket):
     _guardar(client, ficha['id'], fecha_ingreso="2026-11-13")
     resp = client.get(f"/dml/{ficha['id']}/pdf")
     assert resp.status_code == 200
-    # Nombre del archivo en mayúscula
-    assert f"FICHA_{ficha['numero_ficha']:07d}.pdf" in resp.headers['Content-Disposition']
+    # Nombre del archivo en mayúscula. #407: la ficha recién creada todavía
+    # no tiene número (se asigna al enviarla a RAYPAC): va el ticket.
+    assert f"FICHA_{ficha['numero_ticket']}.pdf" in resp.headers['Content-Disposition']
     texto = _texto_pdf(resp.data)
     assert "SERVICIO TECNICO DML ELECTRICIDAD INDUSTRIAL SRL" in texto
     assert "EQUIPO REPARADO" in texto

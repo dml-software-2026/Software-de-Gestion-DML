@@ -55,9 +55,9 @@
                     <td><strong>{{ ticket.numero_ticket }}</strong></td>
                     <td>{{ ticket.numero_serie }}</td>
                     <td>
-                        {% if ticket.numero_ficha %}
+                        {% if ticket.ficha_id %}
                         <a href="{{ url_for('dml.dml_view', id=ticket.ficha_id) }}">
-                            #{{ '%07d' % ticket.numero_ficha }}
+                            {{ ('#' ~ (ticket.numero_ficha|nficha)) if ticket.numero_ficha is not none else 'Sin N° asignado' }}
                         </a>
                         {% else %}
                         <span class="badge bg-warning text-dark">Pendiente</span>

@@ -14,7 +14,10 @@ from CODIGO_FUENTE.extensions import get_db
 
 TIPOS_POR_ROL = {
     "ADMIN": ("MAQUINA", "REPUESTO", "PEDIDO"),
-    "DML_ST": ("MAQUINA", "PEDIDO"),  # el técnico también prepara pedidos (25/11)
+    # El técnico también prepara pedidos (25/11) y recibe los envíos de
+    # repuestos (#405: en prod nadie tiene DML_REPUESTOS, así que ese aviso
+    # solo le llegaba a ADMIN; DML_ST ya podía confirmar la recepción).
+    "DML_ST": ("MAQUINA", "REPUESTO", "PEDIDO"),
     "DML_REPUESTOS": ("REPUESTO", "PEDIDO"),
     "RAYPAC": ("PEDIDO_ENVIADO",),
 }

@@ -21,6 +21,7 @@ from reportlab.platypus import (
 from CODIGO_FUENTE.config import BASE_DIR
 from CODIGO_FUENTE.extensions import get_db
 from CODIGO_FUENTE.services.fechas import fecha_ddmmaaaa
+from CODIGO_FUENTE.services.numeracion import formato_ficha
 from CODIGO_FUENTE.services.ubicacion_fisica import SIN_UBICACION
 
 # Mismo logo que usa la navbar de la app (INTERFAZ/static/logo.png) - #263.
@@ -124,7 +125,7 @@ def generar_pdf_ficha(ficha_id: int) -> bytes:
     # (#332: antes "EN REVISIÓN" - pedido del cliente)
     header_data = [[
         Paragraph("<b>N° Ficha</b>", small_style),
-        Paragraph(f"<b>{ficha['numero_ficha']:07d}</b>", small_style),
+        Paragraph(f"<b>{formato_ficha(ficha['numero_ficha'])}</b>", small_style),  # #407
         Paragraph("<b>INFORME DML SOBRE EL<br/>EQUIPO REPARADO</b>", ParagraphStyle('Centered', parent=small_style, alignment=1))
     ]]
     # Ancho total de 7.1in: deja hueco visible dentro del frame de ~7.32in que
@@ -155,7 +156,7 @@ def generar_pdf_ficha(ficha_id: int) -> bytes:
     # #260 ("A LA ESPERA DE APROBACIÓN DE PRESUPUESTO") no entraba en una
     # sola línea de 2.2in y se superponía con la columna de al lado.
     info_rows = [
-        [_cell("Ficha N°:", cell_style_bold), _cell(f"{ficha['numero_ficha']:07d}", cell_style)],
+        [_cell("Ficha N°:", cell_style_bold), _cell(formato_ficha(ficha['numero_ficha']), cell_style)],
         [_cell("Ticket N°:", cell_style_bold), _cell(ficha['numero_ticket'] or "", cell_style)],
         [_cell("Fecha Ingreso DML:", cell_style_bold), _cell(fecha_ddmmaaaa(ficha['fecha_ingreso']), cell_style)],
         [_cell("Fecha Egreso DML:", cell_style_bold), _cell(fecha_ddmmaaaa(ficha['fecha_egreso']), cell_style)],
