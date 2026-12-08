@@ -3,7 +3,7 @@
 {% block title %}Fichas Entregadas - Acuses de Recibo{% endblock %}
 
 {% block content %}
-<div class="container-fluid px-3 px-lg-4 mt-4">
+<div class="container mt-4">
     <div class="row mb-4">
         <div class="col-md-8">
             <h2>📦 Máquinas Entregadas - Acuse de Recibo</h2>
@@ -22,7 +22,7 @@
     </div>
     {% else %}
     <div class="table-responsive">
-        <table class="table table-sm table-hover table-striped tabla-compacta">
+        <table class="table table-sm table-hover table-striped tabla-ajustada">
             <thead class="table-dark">
                 <tr>
                     <th>N° Ficha</th>
@@ -39,7 +39,6 @@
                     {% endif %}
                     {% if user_role in ['ADMIN', 'RAYPAC'] %}
                     <th>Contacto</th>
-                    <th>Email</th>
                     {% endif %}
                     <th>Acciones</th>
                 </tr>
@@ -97,13 +96,19 @@
                     {% endfor %}
                     {% endif %}
                     {% if user_role in ['ADMIN', 'RAYPAC'] %}
-                    <td class="text-dark">{{ ficha.contacto_cliente or '-' }}</td>
-                    <td class="text-dark">{{ ficha.email_cliente or '-' }}</td>
+                    {# Contacto y mail juntos para que la tabla entre en el ancho de las demás #}
+                    <td class="text-dark">
+                        {{ ficha.contacto_cliente or '-' }}
+                        {% if ficha.email_cliente %}<br><small class="text-muted text-break">{{ ficha.email_cliente }}</small>{% endif %}
+                    </td>
                     {% endif %}
                     {# #372: con las columnas de pago (ADMIN) la tabla es más ancha y
                        "Confirmar recepción" se partía en dos renglones #}
-                    <td class="text-nowrap">
-                        <a href="{{ url_for('dml.dml_view', id=ficha.id) }}" class="btn btn-sm btn-info" title="Ver Ficha">
+                    {# Los botones se apilan si no entran (la tabla tiene el ancho de las
+                       demás listas), pero el texto de cada uno no se parte. #}
+                    <td>
+                        <div class="d-flex flex-wrap gap-1">
+                        <a href="{{ url_for('dml.dml_view', id=ficha.id) }}" class="btn btn-sm btn-info text-nowrap" title="Ver Ficha">
                             <i class="bi bi-eye"></i> Ver
                         </a>
                         {# #264: el acuse lo registra RAYPAC, no DML - ADMIN mantiene el
@@ -112,10 +117,11 @@
                            Contacto/Email, #109) es otro chequeo sin relación, no alcanzaba
                            a este botón. #}
                         {% if not ficha.recibido_por and user_role in ['ADMIN', 'RAYPAC'] %}
-                        <button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#modalAcuse{{ ficha.id }}" title="Registrar Acuse">
+                        <button type="button" class="btn btn-sm btn-success text-nowrap" data-bs-toggle="modal" data-bs-target="#modalAcuse{{ ficha.id }}" title="Registrar Acuse">
                             <i class="bi bi-check-lg"></i> Confirmar recepción
                         </button>
                         {% endif %}
+                        </div>
                     </td>
                 </tr>
                 {% endfor %}

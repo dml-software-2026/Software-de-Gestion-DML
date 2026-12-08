@@ -8,7 +8,7 @@
     <div class="card mb-4 p-4">
         <form method="GET" class="row g-3">
             <div class="col-md-5">
-                <label for="buscar" class="form-label">Buscar por Ticket o Serie:</label>
+                <label for="buscar" class="form-label">Buscar por Ticket, Serie o Cliente:</label>
                 <input type="text" class="form-control" name="buscar" id="buscar" 
                        value="{{ buscar }}" placeholder="Ej: TK-2025-SERIE-00001">
             </div>
@@ -41,6 +41,7 @@
             <thead class="table-dark">
                 <tr>
                     <th>Ticket</th>
+                    <th>Cliente</th>
                     <th>Número de Serie</th>
                     <th>Ficha</th>
                     <th>Estado Reparación</th>
@@ -53,6 +54,7 @@
                 {% for ticket in tickets %}
                 <tr>
                     <td><strong>{{ ticket.numero_ticket }}</strong></td>
+                    <td>{{ ticket.cliente or '' }}</td>
                     <td>{{ ticket.numero_serie }}</td>
                     <td>
                         {% if ticket.numero_ficha %}

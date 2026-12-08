@@ -238,7 +238,11 @@ def test_pdf_formato_del_cliente(client, ingreso_con_ticket):
     # Nombre del archivo en mayúscula
     assert f"FICHA_{ficha['numero_ficha']:07d}.pdf" in resp.headers['Content-Disposition']
     texto = _texto_pdf(resp.data)
-    assert "SERVICIO TECNICO DML ELECTRICIDAD INDUSTRIAL SRL" in texto
+    # #410: con el logo más grande el nombre ocupa 2 líneas
+    assert "(SERVICIO TECNICO)" in texto
+    assert "(DML ELECTRICIDAD INDUSTRIAL SRL)" in texto
+    # #410: sin el subtítulo suelto "Servicio Técnico"
+    assert "Servicio Técnico" not in texto
     assert "EQUIPO REPARADO" in texto
     assert "EN REVISI" not in texto
     assert "13/11/2026" in texto

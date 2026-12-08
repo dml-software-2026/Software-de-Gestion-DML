@@ -11,12 +11,21 @@
     </div>
     {% endif %}
   </div>
-    <div class="mb-3">
-    {% if mostrar_recibidos %}
-    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('envios.envios_list') }}">Ocultar recibidos</a>
-    {% else %}
-    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('envios.envios_list', estado='todos') }}">Ver también recibidos</a>
-    {% endif %}
+  {# #402: selector Pendientes / Todos (antes un botón gris que pasaba desapercibido) #}
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <span class="fw-semibold text-muted small">Mostrar:</span>
+    <div class="btn-group" role="group" aria-label="Filtro de envíos">
+      <a class="btn btn-sm {{ 'btn-primary' if not mostrar_recibidos else 'btn-outline-primary' }}"
+         href="{{ url_for('envios.envios_list', estado='pendientes') }}"
+         {% if not mostrar_recibidos %}aria-current="true"{% endif %}>
+        <i class="bi bi-hourglass-split"></i> Pendientes
+      </a>
+      <a class="btn btn-sm {{ 'btn-primary' if mostrar_recibidos else 'btn-outline-primary' }}"
+         href="{{ url_for('envios.envios_list', estado='todos') }}"
+         {% if mostrar_recibidos %}aria-current="true"{% endif %}>
+        <i class="bi bi-list-ul"></i> Todos (con recibidos)
+      </a>
+    </div>
   </div>
 
   {% if envios_maquinas or envios_repuestos %}
@@ -50,7 +59,7 @@
     {% if mostrar_recibidos %}
     No hay envíos registrados.
     {% else %}
-    No hay envíos pendientes. Usá "Ver también recibidos" para consultar el historial.
+    No hay envíos pendientes. Elegí "Todos (con recibidos)" para consultar el historial.
     {% endif %}
   </div>
   {% endif %}
