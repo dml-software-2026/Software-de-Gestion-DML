@@ -610,16 +610,14 @@ def migrate_db():
                 db.execute(f"ALTER TABLE tickets ADD COLUMN IF NOT EXISTS {campo} TEXT")
                 print(f"[MIGRATION] ✅ Columna {campo} agregada a tickets")
 
-        # Componentes del estado del equipo
-        componentes = [
-            "estado_equipo", "carcaza", "cubre_feedwheel", "mango", "botones",
-            "motor_arrastre", "motor_sellado", "cuchilla", "servo",
-            "rueda_arrastre", "resorte_manija", "otros",
-        ]
-
-        for componente in componentes:
+        # Componentes del estado del equipo: una columna por parte (#409: la
+        # lista sale de PARTES_EQUIPO en config.py). Las 12 de siempre ya
+        # existen con DEFAULT 'BUENO'; las nuevas van sin default (NULL = un
+        # ticket de antes, que no las inspeccionó).
+        from CODIGO_FUENTE.config import PARTES_EQUIPO
+        for _nombre, componente in PARTES_EQUIPO:
             if componente not in cols_tickets:
-                db.execute(f"ALTER TABLE tickets ADD COLUMN IF NOT EXISTS {componente} TEXT DEFAULT 'BUENO'")
+                db.execute(f"ALTER TABLE tickets ADD COLUMN IF NOT EXISTS {componente} TEXT")
                 print(f"[MIGRATION] ✅ Columna {componente} agregada a tickets")
 
         # Postgres permite modificar el constraint NOT NULL directamente,
@@ -632,6 +630,21 @@ def migrate_db():
 
     except Exception as e:
         print(f"[MIGRATION] ⚠️  Error en migración de flujo: {e}")
+        db.rollback()
+
+    # Migración #409: las fichas que siguen en reparación (no enviadas a
+    # RAYPAC) pasan a la lista nueva de partes: se renombran las 4 que
+    # cambiaron de nombre y se agregan las que faltan, sin revisar. Las
+    # cerradas o ya enviadas quedan como se inspeccionaron. Son dos consultas
+    # para todas las fichas juntas (en Render cada consulta tarda, ver #390),
+    # y se pueden repetir sin duplicar nada.
+    try:
+        from CODIGO_FUENTE.services.partes import actualizar_fichas_abiertas
+        actualizar_fichas_abiertas(db)
+        db.commit()
+        print("[MIGRATION] ✅ Fichas en reparación con la lista nueva de partes (#409)")
+    except Exception as e:
+        print(f"[MIGRATION] ⚠️  Error pasando las fichas abiertas a las partes nuevas: {e}")
         db.rollback()
 
     # Migración: Agregar tipo_entrega a envios_repuestos
@@ -691,7 +704,9 @@ def _huella_migraciones():
     base = os.path.dirname(os.path.abspath(__file__))
     for archivo in ("extensions.py", os.path.join("services", "seed.py"),
                     os.path.join("services", "ubicacion_fisica.py"),
-                    os.path.join("services", "opciones.py")):
+                    os.path.join("services", "opciones.py"),
+                    os.path.join("services", "partes.py"),  # #409: fichas abiertas -> partes nuevas
+                    "config.py"):  # #409: PARTES_EQUIPO define columnas de tickets
         with open(os.path.join(base, archivo), "rb") as f:
             h.update(f.read().replace(bytes([13, 10]), bytes([10])))  # CRLF -> LF
     return h.hexdigest()

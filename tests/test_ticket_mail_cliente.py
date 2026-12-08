@@ -165,3 +165,23 @@ def test_ticket_con_tecnico_dado_de_baja_no_se_crea(client, ingresos, mails, opc
     raypac_id = ingresos()
     client.post(f"/tickets/nuevo/{raypac_id}", data={"tecnico_responsable": tecnico})
     assert _ticket(raypac_id) is None
+
+
+# --- #409: 24 partes del estado del equipo ----------------------------------
+
+@necesita_db
+def test_ticket_muestra_y_guarda_las_partes_nuevas(client, ingresos, mails):
+    raypac_id = ingresos()
+    html = client.get(f"/tickets/nuevo/{raypac_id}").get_data(as_text=True)
+    assert html.count('<select class="form-select js-select-enhance" id="') == 23
+    etiqueta = lambda nombre: html.index(f'">{nombre}</label>')  # noqa: E731
+    assert etiqueta("TAPA RUEDA ARRASTRE") < etiqueta("WEAR PLATE") < etiqueta("TORNILLOS")
+    assert "CUBRE FEEDWHEEL" not in html and "Cubre Feedwheel" not in html  # ahora se llama TAPA RUEDA ARRASTRE
+    client.post(f"/tickets/nuevo/{raypac_id}", data={
+        "tecnico_responsable": "David", "base_negra": "ROTO", "tornillos": "FALTANTE",
+        "cubre_feedwheel": "OK", "cover": "INVENTADO", "otros": "  le falta la tapa  ",
+    })
+    ticket = _ticket(raypac_id)
+    assert (ticket['base_negra'], ticket['tornillos'], ticket['cubre_feedwheel']) == ("ROTO", "FALTANTE", "OK")
+    assert ticket['cover'] == "BUENO"  # un valor que no es opción válida queda BUENO
+    assert ticket['otros'] == "le falta la tapa"

@@ -24,6 +24,10 @@ from CODIGO_FUENTE.blueprints.stock import stock_bp
 from CODIGO_FUENTE.blueprints.tickets import tickets_bp
 from CODIGO_FUENTE.config import (
     BASE_DIR,
+    OPCIONES_ESTADO_PARTE,
+    PARTE_OTROS,
+    PARTE_SIN_REVISAR,
+    PARTES_EQUIPO,
     Config,
     validar_secret_key,
 )
@@ -58,6 +62,10 @@ app.jinja_env.globals.update(
     current_year=lambda: datetime.now().year,
     opciones_de=opciones_de,  # #400: {% for c in opciones_de('COMERCIAL') %}
     valores_de=valores_de,  # #412: {% for t in valores_de('TECNICO') %}
+    partes_equipo=PARTES_EQUIPO,  # #409
+    opciones_estado_parte=OPCIONES_ESTADO_PARTE,
+    parte_otros=PARTE_OTROS,
+    parte_sin_revisar=PARTE_SIN_REVISAR,
 )
 app.jinja_env.filters['fecha'] = fecha_ddmmaaaa  # #332: {{ valor|fecha }} -> dd/mm/aaaa
 

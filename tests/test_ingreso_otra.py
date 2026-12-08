@@ -127,4 +127,4 @@ def test_ticket_arranca_en_no_aplica_si_es_otra(client, numero_serie, modelo, ot
         db.commit()
     loguear_como(client, "DML_ST")
     html = client.get(f"/tickets/nuevo/{raypac_id}").get_data(as_text=True)
-    assert html.count(f'<option value="{esperado}" selected>') == 11  # todas las partes menos OTROS
+    assert html.count(f'<option value="{esperado}" selected>') == 23  # #409: todas las partes menos OTROS
