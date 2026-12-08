@@ -229,8 +229,9 @@ def tickets_list():
         query += " AND (t.estado IS NULL OR t.estado != 'CERRADO')"
 
     if buscar:
-        query += " AND (t.numero_ticket ILIKE %s OR t.numero_serie ILIKE %s)"
-        params.extend([f"%{buscar}%", f"%{buscar}%"])
+        # #403: también busca por cliente
+        query += " AND (t.numero_ticket ILIKE %s OR t.numero_serie ILIKE %s OR r.cliente ILIKE %s)"
+        params.extend([f"%{buscar}%", f"%{buscar}%", f"%{buscar}%"])
 
     if estado:
         query += " AND t.estado = %s"

@@ -32,8 +32,15 @@ def envios_list():
     user = get_current_user()
     db = get_db()
 
-    # ?estado=todos muestra también los recibidos; por defecto se ocultan
-    mostrar_recibidos = request.args.get("estado") == "todos"
+    # ?estado=todos muestra también los recibidos, ?estado=pendientes los oculta.
+    # #402: sin parámetro, RAYPAC ve todo (su historial de envíos: con solo
+    # los pendientes, lo que DML ya recibió desaparecía y la lista quedaba en
+    # 0); DML ve solo lo pendiente, que es su bandeja de trabajo.
+    estado = request.args.get("estado")
+    if estado in ("todos", "pendientes"):
+        mostrar_recibidos = estado == "todos"
+    else:
+        mostrar_recibidos = user["role"] == "RAYPAC"
 
     # Estos fragmentos son fijos (no vienen del usuario): el parámetro de la
     # URL solo elige cuál de los dos usar, así que no hay riesgo de inyección SQL.

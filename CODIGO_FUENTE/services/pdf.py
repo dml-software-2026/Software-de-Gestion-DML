@@ -38,6 +38,12 @@ def _cell(text, style):
     return Paragraph(xml_escape(valor), style)
 
 
+# #410: el cliente pidió agrandar el logo (antes 1.1in). Con 1.7in el nombre
+# de la empresa (5.5in en una línea, cuerpo 14) ya no entra al lado: pasa a
+# 2 líneas (corte a mano) en una columna de 5.3in, centrado con el logo.
+LOGO_ANCHO = 1.7 * inch
+
+
 def _logo_dml():
     """Logo de DML reescalado y recomprimido para embeberlo en un PDF, o None.
 
@@ -51,13 +57,13 @@ def _logo_dml():
         if not os.path.exists(LOGO_PATH):
             return None
         pil_logo = PILImage.open(LOGO_PATH).convert("RGB")
-        ancho_px = 330
+        ancho_px = 510  # #410: logo más grande (antes 330 px / 1.1in)
         alto_px = round(ancho_px * pil_logo.height / pil_logo.width)
         pil_logo = pil_logo.resize((ancho_px, alto_px), PILImage.LANCZOS)
         logo_buffer = BytesIO()
         pil_logo.save(logo_buffer, format="JPEG", quality=88)
         logo_buffer.seek(0)
-        return Image(logo_buffer, width=1.1*inch, height=1.1*inch * alto_px / ancho_px)
+        return Image(logo_buffer, width=LOGO_ANCHO, height=LOGO_ANCHO * alto_px / ancho_px)
     except Exception:
         return None
 
@@ -67,8 +73,9 @@ def _fila_empresa(empresa_style):
     logo y en la misma fila, por encima del recuadro del encabezado (puesto
     al lado del título, el logo cortaba el recuadro - pedido de Facu, #263).
     Sin logo, va solo. La comparten la ficha y el pedido de repuestos (#374)."""
-    empresa = Paragraph("SERVICIO TECNICO DML ELECTRICIDAD INDUSTRIAL SRL", empresa_style)
-    fila = Table([[empresa, _logo_dml() or ""]], colWidths=[5.8*inch, 1.3*inch])
+    # #410: corte a mano (si no, el wrap dejaba "SRL" solo en la 2da línea)
+    empresa = Paragraph("SERVICIO TECNICO<br/>DML ELECTRICIDAD INDUSTRIAL SRL", empresa_style)
+    fila = Table([[empresa, _logo_dml() or ""]], colWidths=[5.3*inch, 1.8*inch])
     fila.setStyle(TableStyle([
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
         ('ALIGN', (1, 0), (1, 0), 'RIGHT'),
@@ -114,11 +121,9 @@ def generar_pdf_ficha(ficha_id: int) -> bytes:
     parts_cell_style = ParagraphStyle('PartsCell', parent=styles['Normal'], fontSize=8, leading=9.5)
     rep_cell_style = ParagraphStyle('RepCell', parent=parts_cell_style, alignment=TA_CENTER)
     rep_desc_style = ParagraphStyle('RepDesc', parent=parts_cell_style)  # #332: descripción a la izquierda
-    # #332: nombre de la empresa y "Servicio Técnico" en cuerpo 14
+    # #332: nombre de la empresa en cuerpo 14
     empresa_style = ParagraphStyle('Empresa', parent=styles['Normal'], fontSize=14, leading=17,
                                    fontName='Helvetica-Bold')
-    servicio_style = ParagraphStyle('Servicio', parent=styles['Normal'], fontSize=14, leading=17,
-                                    fontName='Helvetica-Bold', alignment=TA_CENTER)
 
     # ENCABEZADO: N° Ficha | número | INFORME DML SOBRE EL EQUIPO REPARADO
     # (#332: antes "EN REVISIÓN" - pedido del cliente)
@@ -146,8 +151,7 @@ def generar_pdf_ficha(ficha_id: int) -> bytes:
     story.append(Spacer(1, 0.08*inch))
 
     story.append(header_table)
-    story.append(Spacer(1, 0.08*inch))
-    story.append(Paragraph("Servicio Técnico", servicio_style))  # #332: cuerpo 14
+    # #410: sin el subtítulo "Servicio Técnico" (ya está en el nombre de arriba)
     story.append(Spacer(1, 0.15*inch))
 
     # INFORMACIÓN GENERAL (IZQUIERDA) + ESTADO DEL EQUIPO (DERECHA)
