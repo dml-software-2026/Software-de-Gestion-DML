@@ -91,172 +91,29 @@
 
                         <hr>
                         <h6 class="text-muted mb-3"><i class="bi bi-tools"></i> Estado del Equipo</h6>
-                        
+                        {# #409: las partes salen de PARTES_EQUIPO (config.py), en el orden de la
+                           ficha modelo del cliente. Con el modelo OTRA (cargador, batería...)
+                           arrancan en NO APLICA (#340). OTROS es texto libre (#330). #}
+                        {% set estado_inicial = 'NO APLICA' if es_otra else 'BUENO' %}
                         <div class="row">
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label">Estado del Equipo</label>
-                                <select class="form-select js-select-enhance" name="estado_equipo">
-                                    <option value="BUENO" {% if not es_otra %}selected{% endif %}>BUENO</option>
-                                    <option value="OK">OK</option>
-                                    <option value="A PROBAR">A PROBAR</option>
-                                    <option value="ROTO">ROTO</option>
-                                    <option value="CON TORNILLOS FALTANTES">CON TORNILLOS FALTANTES</option>
-                                    <option value="FALTANTE">FALTANTE</option>
-                                    <option value="DESGASTADA">DESGASTADA</option>
-                                    <option value="NO APLICA" {% if es_otra %}selected{% endif %}>NO APLICA</option>
-                                </select>
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label">Carcaza</label>
-                                <select class="form-select js-select-enhance" name="carcaza">
-                                    <option value="BUENO" {% if not es_otra %}selected{% endif %}>BUENO</option>
-                                    <option value="OK">OK</option>
-                                    <option value="A PROBAR">A PROBAR</option>
-                                    <option value="ROTO">ROTO</option>
-                                    <option value="CON TORNILLOS FALTANTES">CON TORNILLOS FALTANTES</option>
-                                    <option value="FALTANTE">FALTANTE</option>
-                                    <option value="DESGASTADA">DESGASTADA</option>
-                                    <option value="NO APLICA" {% if es_otra %}selected{% endif %}>NO APLICA</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="row">
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label">Cubre Feedwheel</label>
-                                <select class="form-select js-select-enhance" name="cubre_feedwheel">
-                                    <option value="BUENO" {% if not es_otra %}selected{% endif %}>BUENO</option>
-                                    <option value="OK">OK</option>
-                                    <option value="A PROBAR">A PROBAR</option>
-                                    <option value="ROTO">ROTO</option>
-                                    <option value="CON TORNILLOS FALTANTES">CON TORNILLOS FALTANTES</option>
-                                    <option value="FALTANTE">FALTANTE</option>
-                                    <option value="DESGASTADA">DESGASTADA</option>
-                                    <option value="NO APLICA" {% if es_otra %}selected{% endif %}>NO APLICA</option>
-                                </select>
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label">Mango</label>
-                                <select class="form-select js-select-enhance" name="mango">
-                                    <option value="BUENO" {% if not es_otra %}selected{% endif %}>BUENO</option>
-                                    <option value="OK">OK</option>
-                                    <option value="A PROBAR">A PROBAR</option>
-                                    <option value="ROTO">ROTO</option>
-                                    <option value="CON TORNILLOS FALTANTES">CON TORNILLOS FALTANTES</option>
-                                    <option value="FALTANTE">FALTANTE</option>
-                                    <option value="DESGASTADA">DESGASTADA</option>
-                                    <option value="NO APLICA" {% if es_otra %}selected{% endif %}>NO APLICA</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="row">
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label">Botones</label>
-                                <select class="form-select js-select-enhance" name="botones">
-                                    <option value="BUENO" {% if not es_otra %}selected{% endif %}>BUENO</option>
-                                    <option value="OK">OK</option>
-                                    <option value="A PROBAR">A PROBAR</option>
-                                    <option value="ROTO">ROTO</option>
-                                    <option value="CON TORNILLOS FALTANTES">CON TORNILLOS FALTANTES</option>
-                                    <option value="FALTANTE">FALTANTE</option>
-                                    <option value="DESGASTADA">DESGASTADA</option>
-                                    <option value="NO APLICA" {% if es_otra %}selected{% endif %}>NO APLICA</option>
-                                </select>
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label">Motor de Arrastre</label>
-                                <select class="form-select js-select-enhance" name="motor_arrastre">
-                                    <option value="BUENO" {% if not es_otra %}selected{% endif %}>BUENO</option>
-                                    <option value="OK">OK</option>
-                                    <option value="A PROBAR">A PROBAR</option>
-                                    <option value="ROTO">ROTO</option>
-                                    <option value="CON TORNILLOS FALTANTES">CON TORNILLOS FALTANTES</option>
-                                    <option value="FALTANTE">FALTANTE</option>
-                                    <option value="DESGASTADA">DESGASTADA</option>
-                                    <option value="NO APLICA" {% if es_otra %}selected{% endif %}>NO APLICA</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="row">
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label">Motor de Sellado</label>
-                                <select class="form-select js-select-enhance" name="motor_sellado">
-                                    <option value="BUENO" {% if not es_otra %}selected{% endif %}>BUENO</option>
-                                    <option value="OK">OK</option>
-                                    <option value="A PROBAR">A PROBAR</option>
-                                    <option value="ROTO">ROTO</option>
-                                    <option value="CON TORNILLOS FALTANTES">CON TORNILLOS FALTANTES</option>
-                                    <option value="FALTANTE">FALTANTE</option>
-                                    <option value="DESGASTADA">DESGASTADA</option>
-                                    <option value="NO APLICA" {% if es_otra %}selected{% endif %}>NO APLICA</option>
-                                </select>
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label">Cuchilla</label>
-                                <select class="form-select js-select-enhance" name="cuchilla">
-                                    <option value="BUENO" {% if not es_otra %}selected{% endif %}>BUENO</option>
-                                    <option value="OK">OK</option>
-                                    <option value="A PROBAR">A PROBAR</option>
-                                    <option value="ROTO">ROTO</option>
-                                    <option value="CON TORNILLOS FALTANTES">CON TORNILLOS FALTANTES</option>
-                                    <option value="FALTANTE">FALTANTE</option>
-                                    <option value="DESGASTADA">DESGASTADA</option>
-                                    <option value="NO APLICA" {% if es_otra %}selected{% endif %}>NO APLICA</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="row">
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label">Servo</label>
-                                <select class="form-select js-select-enhance" name="servo">
-                                    <option value="BUENO" {% if not es_otra %}selected{% endif %}>BUENO</option>
-                                    <option value="OK">OK</option>
-                                    <option value="A PROBAR">A PROBAR</option>
-                                    <option value="ROTO">ROTO</option>
-                                    <option value="CON TORNILLOS FALTANTES">CON TORNILLOS FALTANTES</option>
-                                    <option value="FALTANTE">FALTANTE</option>
-                                    <option value="DESGASTADA">DESGASTADA</option>
-                                    <option value="NO APLICA" {% if es_otra %}selected{% endif %}>NO APLICA</option>
-                                </select>
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label">Rueda de Arrastre</label>
-                                <select class="form-select js-select-enhance" name="rueda_arrastre">
-                                    <option value="BUENO" {% if not es_otra %}selected{% endif %}>BUENO</option>
-                                    <option value="OK">OK</option>
-                                    <option value="A PROBAR">A PROBAR</option>
-                                    <option value="ROTO">ROTO</option>
-                                    <option value="CON TORNILLOS FALTANTES">CON TORNILLOS FALTANTES</option>
-                                    <option value="FALTANTE">FALTANTE</option>
-                                    <option value="DESGASTADA">DESGASTADA</option>
-                                    <option value="NO APLICA" {% if es_otra %}selected{% endif %}>NO APLICA</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="row">
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label">Resorte de Manija</label>
-                                <select class="form-select js-select-enhance" name="resorte_manija">
-                                    <option value="BUENO" {% if not es_otra %}selected{% endif %}>BUENO</option>
-                                    <option value="OK">OK</option>
-                                    <option value="A PROBAR">A PROBAR</option>
-                                    <option value="ROTO">ROTO</option>
-                                    <option value="CON TORNILLOS FALTANTES">CON TORNILLOS FALTANTES</option>
-                                    <option value="FALTANTE">FALTANTE</option>
-                                    <option value="DESGASTADA">DESGASTADA</option>
-                                    <option value="NO APLICA" {% if es_otra %}selected{% endif %}>NO APLICA</option>
-                                </select>
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label" for="otros">Otros</label>
-                                {# #330: texto libre en vez de las opciones fijas #}
-                                <textarea class="form-control" id="otros" name="otros" rows="2" maxlength="500"
+                            {% for nombre, columna in partes_equipo %}
+                            {% if nombre == parte_otros %}
+                            <div class="col-12 mb-3">
+                                <label class="form-label" for="{{ columna }}">Otros</label>
+                                <textarea class="form-control" id="{{ columna }}" name="{{ columna }}" rows="2" maxlength="500"
                                           placeholder="Otras observaciones del estado del equipo (opcional)"></textarea>
                             </div>
+                            {% else %}
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label" for="{{ columna }}">{{ nombre }}</label>
+                                <select class="form-select js-select-enhance" id="{{ columna }}" name="{{ columna }}">
+                                    {% for op in opciones_estado_parte %}
+                                    <option value="{{ op }}" {% if op == estado_inicial %}selected{% endif %}>{{ op }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            {% endif %}
+                            {% endfor %}
                         </div>
                     </div>
                 </div>

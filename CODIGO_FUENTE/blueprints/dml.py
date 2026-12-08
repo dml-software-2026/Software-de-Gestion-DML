@@ -13,6 +13,7 @@ from flask import (
     url_for,
 )
 
+from CODIGO_FUENTE.config import OPCIONES_ESTADO_PARTE, PARTE_OTROS, PARTE_SIN_REVISAR, PARTES_EQUIPO
 from CODIGO_FUENTE.decorators import (
     get_current_user,
     log_action,
@@ -26,6 +27,7 @@ from CODIGO_FUENTE.services.flujo import build_flow_steps
 from CODIGO_FUENTE.services.mail import get_destinatarios, send_mail
 from CODIGO_FUENTE.services.numeracion import formato_ficha, generate_ficha_number
 from CODIGO_FUENTE.services.opciones import MANO_DE_OBRA, TECNICO, opcion_activa
+from CODIGO_FUENTE.services.partes import ordenar_partes
 from CODIGO_FUENTE.services.pdf import generar_pdf_ficha
 from CODIGO_FUENTE.services.stock import (
     actualizar_estadistica_repuesto,
@@ -266,28 +268,15 @@ def dml_new(raypac_id):
         db.execute("UPDATE tickets SET ficha_id = %s WHERE id = %s", (ficha_id, ticket['id']))
 
         # Partes estándar, con el estado que se cargó en la inspección
-        # visual del ticket.
-        ticket_to_parte = {
-            'ESTADO DEL EQUIPO': 'estado_equipo',
-            'CARCAZA': 'carcaza',
-            'CUBRE FEEDWHEEL': 'cubre_feedwheel',
-            'MANGO': 'mango',
-            'BOTONES': 'botones',
-            'MOTOR DE ARRASTRE': 'motor_arrastre',
-            'MOTOR DE SELLADO': 'motor_sellado',
-            'CUCHILLA': 'cuchilla',
-            'SERVO': 'servo',
-            'RUEDA DE ARRASTRE': 'rueda_arrastre',
-            'RESORTE DE MANIJA': 'resorte_manija',
-            'OTROS': 'otros',
-        }
-        for parte_nombre, ticket_col in ticket_to_parte.items():
+        # visual del ticket. #409: la lista sale de PARTES_EQUIPO (config.py);
+        # un ticket de antes no tiene las partes nuevas -> quedan sin revisar.
+        for parte_nombre, ticket_col in PARTES_EQUIPO:
             valor = ticket[ticket_col] if ticket_col in ticket.keys() else None
-            if parte_nombre == "OTROS":
+            if parte_nombre == PARTE_OTROS:
                 # #330: OTROS es texto libre; vacío si no se escribió nada en el ticket
                 estado = valor or ""
             else:
-                estado = valor or "POR INSPECCIONAR"
+                estado = valor or PARTE_SIN_REVISAR
             db.execute(
                 "INSERT INTO dml_partes (ficha_id, nombre_parte, estado) VALUES (%s, %s, %s)",
                 (ficha_id, parte_nombre, estado)
@@ -329,10 +318,11 @@ def dml_view(id, readonly=False):
             (ficha['raypac_id'],)
         ).fetchone()
 
-    partes = db.execute(
-        "SELECT * FROM dml_partes WHERE ficha_id = %s ORDER BY id",
+    # #409: en el orden de la ficha modelo del cliente
+    partes = ordenar_partes(db.execute(
+        "SELECT * FROM dml_partes WHERE ficha_id = %s",
         (id,)
-    ).fetchall()
+    ).fetchall())
 
     repuestos = db.execute(
         "SELECT * FROM dml_repuestos WHERE ficha_id = %s ORDER BY id",
@@ -489,10 +479,11 @@ def dml_edit(id):
             db.commit()
 
             # Actualizar partes
-            partes = db.execute("SELECT id, nombre_parte FROM dml_partes WHERE ficha_id = %s ORDER BY id", (id,)).fetchall()
-            for idx, parte in enumerate(partes):
-                estado_parte = request.form.get(f"parte_{idx}")
-                if parte['nombre_parte'] == "OTROS":
+            # #409: cada campo viene como parte_<id de la parte>
+            partes = db.execute("SELECT id, nombre_parte, estado FROM dml_partes WHERE ficha_id = %s", (id,)).fetchall()
+            for parte in partes:
+                estado_parte = request.form.get(f"parte_{parte['id']}")
+                if parte['nombre_parte'] == PARTE_OTROS:
                     # #330: texto libre, se puede dejar vacío
                     if estado_parte is not None:
                         db.execute(
@@ -500,7 +491,13 @@ def dml_edit(id):
                             (estado_parte.strip()[:500], parte['id'])
                         )
                     continue
-                if estado_parte:
+                # Vacío = "— Sin revisar —": la parte vuelve a quedar sin revisar.
+                # Si no, una opción de la lista o el estado viejo que ya tenía
+                # la parte ("dato anterior"); otra cosa no se guarda.
+                if estado_parte == "":
+                    estado_parte = PARTE_SIN_REVISAR
+                if estado_parte and (estado_parte in OPCIONES_ESTADO_PARTE or estado_parte == parte['estado']
+                                     or estado_parte == PARTE_SIN_REVISAR):
                     db.execute(
                         "UPDATE dml_partes SET estado = %s WHERE id = %s",
                         (estado_parte, parte['id'])
@@ -519,8 +516,8 @@ def dml_edit(id):
             db.rollback()  # Revertir la transacción en caso de error
             flash(f"Error: {e!s}", "error")
 
-    # ORDER BY id: el POST mapea parte_{idx} por este mismo orden
-    partes = db.execute("SELECT * FROM dml_partes WHERE ficha_id = %s ORDER BY id", (id,)).fetchall()
+    # #409: en el orden de la ficha modelo; el POST busca cada parte por su id
+    partes = ordenar_partes(db.execute("SELECT * FROM dml_partes WHERE ficha_id = %s", (id,)).fetchall())
     repuestos = db.execute("SELECT * FROM dml_repuestos WHERE ficha_id = %s", (id,)).fetchall()
 
     # Convertir Row a dict para serialización JSON

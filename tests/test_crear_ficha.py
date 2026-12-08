@@ -113,8 +113,9 @@ def test_crear_ficha_va_directo_a_la_edicion(client, ingreso_con_ticket):
         partes = {p['nombre_parte']: p['estado'] for p in db.execute(
             "SELECT nombre_parte, estado FROM dml_partes WHERE ficha_id = %s", (ficha['id'],)).fetchall()}
         ticket = db.execute("SELECT ficha_id FROM tickets WHERE id = %s", (ticket_id,)).fetchone()
-    assert len(partes) == 12
-    assert partes['CARCAZA'] == 'ROTO'          # viene de la inspección del ticket
+    assert len(partes) == 24                     # #409: las 23 de la ficha modelo + OTROS
+    assert partes['CARCAZA NARANJA'] == 'ROTO'  # viene de la inspección del ticket
+    assert partes['BASE NEGRA'] == 'POR INSPECCIONAR'  # el ticket de prueba no la trae
     assert partes['OTROS'] == 'Le falta la tapa'
     assert ticket['ficha_id'] == ficha['id']
 
@@ -238,7 +239,11 @@ def test_pdf_formato_del_cliente(client, ingreso_con_ticket):
     # no tiene número (se asigna al enviarla a RAYPAC): va el ticket.
     assert f"FICHA_{ficha['numero_ticket']}.pdf" in resp.headers['Content-Disposition']
     texto = _texto_pdf(resp.data)
-    assert "SERVICIO TECNICO DML ELECTRICIDAD INDUSTRIAL SRL" in texto
+    # #410: con el logo más grande el nombre ocupa 2 líneas
+    assert "(SERVICIO TECNICO)" in texto
+    assert "(DML ELECTRICIDAD INDUSTRIAL SRL)" in texto
+    # #410: sin el subtítulo suelto "Servicio Técnico"
+    assert "Servicio Técnico" not in texto
     assert "EQUIPO REPARADO" in texto
     assert "EN REVISI" not in texto
     assert "13/11/2026" in texto
@@ -303,3 +308,167 @@ def test_mano_de_obra_dada_de_baja_se_sigue_viendo_y_guardando(client, ingreso_c
     ficha = _fichas(raypac_id)[0]
     assert (ficha['mano_de_obra'], ficha['n_ciclos']) == (opcion, 7)
     assert opcion in client.get(f"/dml/{ficha_id}").get_data(as_text=True)
+
+
+# --- #409: 24 partes del estado del equipo ----------------------------------
+
+def _partes(ficha_id):
+    with app.app_context():
+        return get_db().execute(
+            "SELECT id, nombre_parte, estado FROM dml_partes WHERE ficha_id = %s", (ficha_id,)).fetchall()
+
+
+def test_lista_de_partes_del_cliente():
+    from CODIGO_FUENTE.config import PARTES_EQUIPO
+    nombres = [n for n, _ in PARTES_EQUIPO]
+    assert len(nombres) == 24 and nombres[-1] == "OTROS"
+    assert nombres.index("TAPA RUEDA ARRASTRE") < nombres.index("MANGO") < nombres.index("TORNILLOS")
+    columnas = [c for _, c in PARTES_EQUIPO]
+    assert len(set(columnas)) == 24
+    # Los renombres usan la misma columna de siempre
+    assert dict(PARTES_EQUIPO)["TAPA RUEDA ARRASTRE"] == "cubre_feedwheel"
+    assert dict(PARTES_EQUIPO)["MOTOR DE SOLDADO"] == "motor_sellado"
+
+
+def test_ordenar_partes_con_nombres_viejos():
+    from CODIGO_FUENTE.services.partes import ordenar_partes
+    filas = [{"id": 1, "nombre_parte": "OTROS"}, {"id": 2, "nombre_parte": "TORNILLOS"},
+             {"id": 3, "nombre_parte": "CUBRE FEEDWHEEL"}, {"id": 4, "nombre_parte": "ESTADO DEL EQUIPO"},
+             {"id": 5, "nombre_parte": "CARCAZA"}]
+    assert [f["id"] for f in ordenar_partes(filas)] == [4, 5, 3, 2, 1]
+
+
+@necesita_db
+def test_ticket_con_las_partes_nuevas_pasa_a_la_ficha(client, ingreso_con_ticket):
+    raypac_id, ticket_id = ingreso_con_ticket
+    # El ticket con partes nuevas cargadas (el alta del ticket se prueba en test_ticket_mail_cliente)
+    with app.app_context():
+        db = get_db()
+        db.execute("UPDATE tickets SET base_negra = 'ROTO', tornillos = 'FALTANTE', cubre_feedwheel = 'OK' "
+                   "WHERE id = %s", (ticket_id,))
+        db.commit()
+    client.post(f"/dml/new/{raypac_id}")
+    ficha_id = _fichas(raypac_id)[0]['id']
+    partes = {p['nombre_parte']: p['estado'] for p in _partes(ficha_id)}
+    assert (partes['BASE NEGRA'], partes['TORNILLOS'], partes['TAPA RUEDA ARRASTRE']) == ("ROTO", "FALTANTE", "OK")
+    assert 'CUBRE FEEDWHEEL' not in partes
+    # En la vista salen en el orden del cliente
+    vista = client.get(f"/dml/{ficha_id}").get_data(as_text=True)
+    assert vista.index("TAPA RUEDA ARRASTRE") < vista.index("BASE METÁLICA") < vista.index("TORNILLOS")
+
+
+@necesita_db
+def test_editar_partes_sin_revisar_y_dato_anterior(client, ingreso_con_ticket):
+    raypac_id, _ = ingreso_con_ticket
+    client.post(f"/dml/new/{raypac_id}")
+    ficha_id = _fichas(raypac_id)[0]['id']
+    partes = {p['nombre_parte']: p for p in _partes(ficha_id)}
+    base, mango = partes['BASE NEGRA'], partes['MANGO']
+    with app.app_context():  # un estado viejo que no está en la lista (de la carga histórica)
+        db = get_db()
+        db.execute("UPDATE dml_partes SET estado = 'GOLPEADO' WHERE id = %s", (mango['id'],))
+        db.commit()
+
+    html = client.get(f"/dml/{ficha_id}/edit").get_data(as_text=True)
+    assert html.count("— Sin revisar —") == 23
+    assert '<option value="GOLPEADO" selected>GOLPEADO (dato anterior)</option>' in html
+
+    # "Sin revisar" (vacío) no cambia nada; el dato anterior se puede dejar; algo inventado no entra
+    _guardar(client, ficha_id, **{f"parte_{base['id']}": "", f"parte_{mango['id']}": "GOLPEADO"})
+    partes = {p['nombre_parte']: p['estado'] for p in _partes(ficha_id)}
+    assert (partes['BASE NEGRA'], partes['MANGO']) == ("POR INSPECCIONAR", "GOLPEADO")
+    _guardar(client, ficha_id, **{f"parte_{base['id']}": "INVENTADO", f"parte_{mango['id']}": "ROTO"})
+    partes = {p['nombre_parte']: p['estado'] for p in _partes(ficha_id)}
+    assert (partes['BASE NEGRA'], partes['MANGO']) == ("POR INSPECCIONAR", "ROTO")
+
+
+@necesita_db
+def test_fichas_abiertas_reciben_las_partes_nuevas(client, ingreso_con_ticket):
+    from CODIGO_FUENTE.services.partes import actualizar_fichas_abiertas
+    raypac_id, _ = ingreso_con_ticket
+    client.post(f"/dml/new/{raypac_id}")
+    ficha_id = _fichas(raypac_id)[0]['id']
+    with app.app_context():  # se la deja como una ficha de antes: 12 partes con los nombres viejos
+        db = get_db()
+        db.execute("DELETE FROM dml_partes WHERE ficha_id = %s AND nombre_parte = ANY(%s)",
+                   (ficha_id, ["BASE NEGRA", "BASE METÁLICA", "PORTA BATERÍA", "BATERÍA", "COVER", "WEAR PLATE",
+                               "PLAQUETA BASE", "PLACA DIGITAL CARCAZA", "PLATINA DE SOLDADO ARRIBA",
+                               "PLATINA DE SOLDADO ABAJO", "PLATINA DE RUEDA DE ARRASTRE", "TORNILLOS"]))
+        for viejo, nuevo in (("CARCAZA", "CARCAZA NARANJA"), ("CUBRE FEEDWHEEL", "TAPA RUEDA ARRASTRE")):
+            db.execute("UPDATE dml_partes SET nombre_parte = %s WHERE ficha_id = %s AND nombre_parte = %s",
+                       (viejo, ficha_id, nuevo))
+        db.commit()
+        assert len(_partes(ficha_id)) == 12
+
+        actualizar_fichas_abiertas(db)
+        actualizar_fichas_abiertas(db)  # se puede repetir sin duplicar
+        db.commit()
+    partes = {p['nombre_parte']: p['estado'] for p in _partes(ficha_id)}
+    assert len(partes) == 24
+    assert partes['CARCAZA NARANJA'] == 'ROTO'             # renombrada, con su estado
+    assert partes['TORNILLOS'] == 'POR INSPECCIONAR'       # nueva, sin revisar
+    assert 'CARCAZA' not in partes and 'CUBRE FEEDWHEEL' not in partes
+
+
+@necesita_db
+def test_fichas_enviadas_no_se_tocan(client, ingreso_con_ticket):
+    from CODIGO_FUENTE.services.partes import actualizar_fichas_abiertas
+    raypac_id, _ = ingreso_con_ticket
+    client.post(f"/dml/new/{raypac_id}")
+    ficha_id = _fichas(raypac_id)[0]['id']
+    with app.app_context():
+        db = get_db()
+        db.execute("DELETE FROM dml_partes WHERE ficha_id = %s AND nombre_parte = 'TORNILLOS'", (ficha_id,))
+        db.execute("UPDATE dml_partes SET nombre_parte = 'CARCAZA' WHERE ficha_id = %s "
+                   "AND nombre_parte = 'CARCAZA NARANJA'", (ficha_id,))
+        db.execute("UPDATE dml_fichas SET enviada_raypac_at = NOW() WHERE id = %s", (ficha_id,))
+        db.commit()
+        actualizar_fichas_abiertas(db)
+        db.commit()
+    nombres = {p['nombre_parte'] for p in _partes(ficha_id)}
+    assert 'CARCAZA' in nombres and 'TORNILLOS' not in nombres
+
+
+@necesita_db
+def test_pdf_con_las_24_partes_en_orden(client, ingreso_con_ticket):
+    raypac_id, _ = ingreso_con_ticket
+    client.post(f"/dml/new/{raypac_id}")
+    ficha_id = _fichas(raypac_id)[0]['id']
+    texto = _texto_pdf(client.get(f"/dml/{ficha_id}/pdf").data)
+    assert texto.index("TAPA RUEDA ARRASTRE") < texto.index("WEAR PLATE") < texto.index("TORNILLOS")
+
+
+@necesita_db
+def test_elegir_sin_revisar_deja_la_parte_sin_revisar(client, ingreso_con_ticket):
+    raypac_id, _ = ingreso_con_ticket
+    client.post(f"/dml/new/{raypac_id}")
+    ficha_id = _fichas(raypac_id)[0]['id']
+    partes = {p['nombre_parte']: p for p in _partes(ficha_id)}
+    mango, botones = partes['MANGO'], partes['BOTONES']
+    assert mango['estado'] == 'BUENO'  # viene así del ticket
+    _guardar(client, ficha_id, **{f"parte_{mango['id']}": "", f"parte_{botones['id']}": "ROTO"})
+    partes = {p['nombre_parte']: p['estado'] for p in _partes(ficha_id)}
+    assert (partes['MANGO'], partes['BOTONES']) == ("POR INSPECCIONAR", "ROTO")
+
+
+@necesita_db
+@pytest.mark.parametrize("cambio", ["estado_entregada_sin_cerrar", "sin_partes"])
+def test_fichas_viejas_no_reciben_partes_nuevas(client, ingreso_con_ticket, cambio):
+    from CODIGO_FUENTE.services.partes import actualizar_fichas_abiertas
+    raypac_id, _ = ingreso_con_ticket
+    client.post(f"/dml/new/{raypac_id}")
+    ficha_id = _fichas(raypac_id)[0]['id']
+    with app.app_context():
+        db = get_db()
+        if cambio == "estado_entregada_sin_cerrar":
+            # Ficha vieja entregada que nunca se marcó cerrada (sin tilde, de antes del #333)
+            db.execute("DELETE FROM dml_partes WHERE ficha_id = %s AND nombre_parte = 'TORNILLOS'", (ficha_id,))
+            db.execute("UPDATE dml_fichas SET estado_reparacion = 'MAQUINA ENTREGADA' WHERE id = %s", (ficha_id,))
+        else:
+            # Ficha de formato viejo, sin filas de partes (la carga histórica usa estado_general)
+            db.execute("DELETE FROM dml_partes WHERE ficha_id = %s", (ficha_id,))
+        db.commit()
+        antes = len(_partes(ficha_id))
+        actualizar_fichas_abiertas(db)
+        db.commit()
+    assert len(_partes(ficha_id)) == antes

@@ -106,26 +106,30 @@
                 <div class="bg-primary text-white fw-bold p-2 rounded mb-3">ESTADO DEL EQUIPO</div>
 
                 <div class="row mb-4">
+                    {# #409: el campo va por id de la parte (no por posición), así el orden
+                       en pantalla (el de la ficha modelo) no tiene que coincidir con el de la
+                       base. Opciones desde OPCIONES_ESTADO_PARTE; "Sin revisar" si todavía no
+                       se inspeccionó; un estado viejo que no está en la lista se conserva. #}
                     {% for parte in partes %}
-                    {% if parte.nombre_parte == 'OTROS' %}
+                    {% if parte.nombre_parte == parte_otros %}
                     {# #330: OTROS es texto libre y sale completo en la vista y el PDF #}
                     <div class="col-12 mb-3">
-                        <label class="form-label fw-bold" for="parte_{{ loop.index0 }}">OTROS:</label>
-                        <textarea name="parte_{{ loop.index0 }}" id="parte_{{ loop.index0 }}" class="form-control" rows="2" maxlength="500"
+                        <label class="form-label fw-bold" for="parte_{{ parte.id }}">OTROS:</label>
+                        <textarea name="parte_{{ parte.id }}" id="parte_{{ parte.id }}" class="form-control" rows="2" maxlength="500"
                                   placeholder="Otras observaciones del estado del equipo (opcional)">{{ parte.estado or '' }}</textarea>
                     </div>
                     {% else %}
+                    {% set sin_revisar = not parte.estado or parte.estado == parte_sin_revisar %}
                     <div class="col-md-6 mb-3">
-                        <label class="form-label fw-bold">{{ parte.nombre_parte }}:</label>
-                        <select name="parte_{{ loop.index0 }}" class="js-select-enhance">
-                            <option value="BUENO" {% if parte.estado == 'BUENO' or not parte.estado %}selected{% endif %}>BUENO</option>
-                            <option value="OK" {% if parte.estado == 'OK' %}selected{% endif %}>OK</option>
-                            <option value="A PROBAR" {% if parte.estado == 'A PROBAR' %}selected{% endif %}>A PROBAR</option>
-                            <option value="ROTO" {% if parte.estado == 'ROTO' %}selected{% endif %}>ROTO</option>
-                            <option value="CON TORNILLOS FALTANTES" {% if parte.estado == 'CON TORNILLOS FALTANTES' %}selected{% endif %}>CON TORNILLOS FALTANTES</option>
-                            <option value="FALTANTE" {% if parte.estado == 'FALTANTE' %}selected{% endif %}>FALTANTE</option>
-                            <option value="DESGASTADA" {% if parte.estado == 'DESGASTADA' %}selected{% endif %}>DESGASTADA</option>
-                            <option value="NO APLICA" {% if parte.estado == 'NO APLICA' %}selected{% endif %}>NO APLICA</option>
+                        <label class="form-label fw-bold" for="parte_{{ parte.id }}">{{ parte.nombre_parte }}:</label>
+                        <select name="parte_{{ parte.id }}" id="parte_{{ parte.id }}" class="js-select-enhance">
+                            <option value="" {% if sin_revisar %}selected{% endif %}>— Sin revisar —</option>
+                            {% for op in opciones_estado_parte %}
+                            <option value="{{ op }}" {% if parte.estado == op %}selected{% endif %}>{{ op }}</option>
+                            {% endfor %}
+                            {% if not sin_revisar and parte.estado not in opciones_estado_parte %}
+                            <option value="{{ parte.estado }}" selected>{{ parte.estado }} (dato anterior)</option>
+                            {% endif %}
                         </select>
                     </div>
                     {% endif %}
