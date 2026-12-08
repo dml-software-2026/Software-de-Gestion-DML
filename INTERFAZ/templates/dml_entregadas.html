@@ -46,7 +46,7 @@
             <tbody>
                 {% for ficha in fichas %}
                 <tr>
-                    <td class="text-dark"><strong>#{{ '%07d' % ficha.numero_ficha }}</strong></td>
+                    <td class="text-dark"><strong>#{{ ficha.numero_ficha|nficha }}</strong></td>
                     <td class="text-dark">{{ ficha.cliente }}</td>
                     <td class="text-dark"><code class="text-dark">{{ ficha.numero_serie }}</code></td>
                     <td class="text-dark">
@@ -78,7 +78,7 @@
                             <input type="text" class="form-control form-control-sm js-pago" maxlength="50"
                                    data-url="{{ url_for('dml.dml_pago', id=ficha.id) }}" data-campo="numero_factura"
                                    value="{{ ficha.numero_factura or '' }}" placeholder="Sin factura"
-                                   aria-label="N° de factura de la ficha {{ ficha.numero_ficha }}">
+                                   aria-label="N° de factura de la ficha {{ ficha.numero_ficha|nficha }}">
                         </div>
                     </td>
                     {% for campo in ['pago_raypac', 'pago_tecnico'] %}
@@ -86,7 +86,7 @@
                         <div class="pago-campo pago-{{ ficha[campo]|lower }}">
                             <select class="form-select form-select-sm js-select-enhance js-pago"
                                     data-url="{{ url_for('dml.dml_pago', id=ficha.id) }}" data-campo="{{ campo }}"
-                                    aria-label="{{ 'Pago RAYPAC' if campo == 'pago_raypac' else 'Pago técnico' }} de la ficha {{ ficha.numero_ficha }}">
+                                    aria-label="{{ 'Pago RAYPAC' if campo == 'pago_raypac' else 'Pago técnico' }} de la ficha {{ ficha.numero_ficha|nficha }}">
                                 {% for opcion in PAGO_OPCIONES %}
                                 <option value="{{ opcion }}" {{ 'selected' if ficha[campo] == opcion }}>{{ opcion }}</option>
                                 {% endfor %}
@@ -138,7 +138,7 @@
         <div class="modal-content">
             <div class="modal-header bg-success text-white">
                 <h5 class="modal-title" id="modalAcuseLabel{{ ficha.id }}">
-                    📋 Confirmar Recepción - Ficha #{{ '%07d' % ficha.numero_ficha }}
+                    📋 Confirmar Recepción - Ficha #{{ ficha.numero_ficha|nficha }}
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>

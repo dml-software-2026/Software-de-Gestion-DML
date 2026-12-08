@@ -25,7 +25,7 @@ from CODIGO_FUENTE.decorators import (
 from CODIGO_FUENTE.extensions import get_db
 from CODIGO_FUENTE.services.flujo import build_flow_steps
 from CODIGO_FUENTE.services.mail import get_destinatarios, send_mail
-from CODIGO_FUENTE.services.numeracion import generate_ficha_number
+from CODIGO_FUENTE.services.numeracion import formato_ficha, generate_ficha_number
 from CODIGO_FUENTE.services.opciones import MANO_DE_OBRA, TECNICO, opcion_activa
 from CODIGO_FUENTE.services.partes import ordenar_partes
 from CODIGO_FUENTE.services.pdf import generar_pdf_ficha
@@ -80,6 +80,10 @@ def _paso_flujo(ficha):
     if ficha['enviada_raypac_at']:
         return 3
     return 2
+
+
+# #406: fila final del historial cuando RAYPAC confirma la recepción.
+ESTADO_RECIBIDA_RAYPAC = "RECIBIDA POR RAYPAC"
 
 
 def registrar_estado(db, ficha_id, estado, usuario_id):
@@ -244,15 +248,17 @@ def dml_new(raypac_id):
         # El técnico viene del ticket (#327, obligatorio al crearlo).
         tecnico = ticket['tecnico_responsable'] or ""
 
-        numero_ficha = generate_ficha_number()
-
+        # #407: la ficha se crea SIN número (NULL). El número correlativo se
+        # asigna recién al enviarla a RAYPAC ("lista para retirar", ver
+        # dml_close): si no, una máquina que entraba primero y salía última
+        # quedaba con un número menor y fecha posterior (observación del cliente).
         row = db.execute("""
             INSERT INTO dml_fichas
             (numero_ficha, raypac_id, ticket_id, numero_ticket, fecha_ingreso, tecnico,
              n_ciclos, tecnico_resp, estado_reparacion)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+            VALUES (NULL, %s, %s, %s, %s, %s, %s, %s, %s)
             RETURNING id
-        """, (numero_ficha, raypac_id, ticket['id'], ticket['numero_ticket'], fecha_ingreso, tecnico,
+        """, (raypac_id, ticket['id'], ticket['numero_ticket'], fecha_ingreso, tecnico,
               0, tecnico or None, 'A LA ESPERA DE REVISIÓN')).fetchone()
 
         ficha_id = row['id']
@@ -281,9 +287,10 @@ def dml_new(raypac_id):
         db.commit()
 
         log_action(user['id'], "CREATE", "dml_fichas", ficha_id, None,
-                   f"Ficha DML #{numero_ficha} - Ticket: {ticket['numero_ticket']}")
+                   f"Ficha DML (sin número todavía) - Ticket: {ticket['numero_ticket']}")
 
-        flash(f"Ficha #{numero_ficha} creada. Ticket: {ticket['numero_ticket']}", "success")
+        flash(f"Ficha creada para el ticket {ticket['numero_ticket']}. "
+              "El N° de ficha se asigna al enviarla a RAYPAC (lista para retirar).", "success")
         return redirect(url_for("dml.dml_edit", id=ficha_id))
     except Exception as e:
         db.rollback()
@@ -819,12 +826,19 @@ def dml_close(id):
         # de bug que el #44, pero en el flujo de cierre en vez del de alta.
         # #333: ya no cierra la ficha - queda enviada, esperando el OK de RAYPAC.
         fecha_egreso = datetime.now().strftime("%Y-%m-%d")
+        # #407: el N° de ficha se asigna acá, al quedar lista para retirar, en
+        # la misma transacción (generate_ficha_number toma un lock). Las
+        # fichas creadas antes del #407 ya tienen número y lo conservan.
+        numero_ficha = ficha['numero_ficha']
+        if numero_ficha is None:
+            numero_ficha = generate_ficha_number()
         db.execute("""
             UPDATE dml_fichas
             SET enviada_raypac_at = CURRENT_TIMESTAMP, fecha_egreso = %s,
+                numero_ficha = %s,
                 estado_reparacion = 'MÁQUINA LISTA PARA RETIRAR', updated_at = CURRENT_TIMESTAMP
             WHERE id = %s
-        """, (fecha_egreso, id))
+        """, (fecha_egreso, numero_ficha, id))
         if ficha['estado_reparacion'] != 'MÁQUINA LISTA PARA RETIRAR':
             registrar_estado(db, id, 'MÁQUINA LISTA PARA RETIRAR', user['id'])
 
@@ -868,7 +882,7 @@ def dml_close(id):
                     <p>Estimado {raypac['comercial']},</p>
                     <p>Le comunicamos que la reparación de su equipo ha sido <span class="success-badge">FINALIZADA</span> y está lista para retirar.</p>
                     <div class="info-box">
-                        <p><span class="label">Número de Ficha:</span> {ficha['numero_ficha']:07d}</p>
+                        <p><span class="label">Número de Ficha:</span> {numero_ficha:07d}</p>
                         <p><span class="label">Número de Serie:</span> {raypac['numero_serie']}</p>
                         <p><span class="label">Cliente:</span> {raypac['cliente']}</p>
                         <p><span class="label">Fecha de Finalización:</span> {fecha_egreso}</p>
@@ -886,7 +900,7 @@ def dml_close(id):
             </html>
             """
             mail_sent = send_mail(raypac['mail_comercial'],
-                                 f"✅ Máquina Lista: Ficha #{ficha['numero_ficha']:07d}",
+                                 f"✅ Máquina Lista: Ficha #{numero_ficha:07d}",
                                  html_body,
                                  cc=get_destinatarios("MAQUINA_LISTA"))
             mail_status = "enviada" if mail_sent else "fallida (revisar logs)"
@@ -897,7 +911,7 @@ def dml_close(id):
                   f"Ficha enviada a RAYPAC - Notificación {mail_status} - Comercial: {raypac['comercial'] if raypac else 'N/A'}")
 
         categoria = "success" if mail_status == "enviada" else "warning"
-        flash(f"✅ Ficha #{ficha['numero_ficha']} enviada a RAYPAC. Queda esperando que RAYPAC confirme la recepción. "
+        flash(f"✅ Ficha #{numero_ficha:07d} enviada a RAYPAC. Queda esperando que RAYPAC confirme la recepción. "
               f"Notificación {mail_status}.", categoria)
         return redirect(url_for("dml.dml_view", id=id))
     except Exception as e:
@@ -955,13 +969,18 @@ def dml_registrar_acuse(id):
         """, (fecha_entrega, recibido_por, observaciones, observaciones, id))
         if ficha['estado_reparacion'] != 'MÁQUINA ENTREGADA':
             registrar_estado(db, id, 'MÁQUINA ENTREGADA', user['id'])
+        # #406: último paso del historial, que se vea que la máquina ya volvió
+        # a RAYPAC. Es solo una fila del historial: el estado de la ficha
+        # sigue siendo MÁQUINA ENTREGADA (filtros, Entregadas y Estadísticas
+        # no cambian).
+        registrar_estado(db, id, ESTADO_RECIBIDA_RAYPAC, user['id'])
 
         db.commit()
 
         log_action(user['id'], "UPDATE", "dml_fichas", id, None,
                   f"Acuse de recibo registrado - Recibido por: {recibido_por}")
 
-        flash(f"✅ Recepción confirmada: la Ficha #{ficha['numero_ficha']} queda entregada.", "success")
+        flash(f"✅ Recepción confirmada: la Ficha #{formato_ficha(ficha['numero_ficha'])} queda entregada.", "success")
 
     except Exception as e:
         db.rollback()
@@ -1018,6 +1037,13 @@ def dml_desbloquear(id):
 # marcaba (ficha_generada, más ticket_enviado) no lo leía nada en código
 # vivo - quedan sin usar en el schema, no se tocaron.
 
+def _nombre_pdf(ficha):
+    """FICHA_0000883.pdf; #407: sin número todavía, FICHA_TK-<serie>.pdf."""
+    if ficha['numero_ficha'] is not None:
+        return f"FICHA_{ficha['numero_ficha']:07d}.pdf"
+    return f"FICHA_{ficha['numero_ticket']}.pdf"
+
+
 @dml_bp.route("/<int:id>/pdf", methods=["GET"])
 @login_required
 @role_required("ADMIN", "DML_ST", "DML_REPUESTOS", "RAYPAC")
@@ -1037,11 +1063,11 @@ def descargar_ficha_pdf(id):
         flash("No se pudo generar el PDF.", "error")
         return redirect(url_for("dml.dml_view", id=id))
     log_action(user['id'], "DOWNLOAD_FICHA_PDF", "dml_fichas", id, None,
-              f"Ficha #{ficha['numero_ficha']}")
+              f"Ficha #{formato_ficha(ficha['numero_ficha'])} - Ticket: {ficha['numero_ticket']}")
     # Devolver PDF
     return send_file(BytesIO(pdf_bytes), mimetype='application/pdf',
                     as_attachment=True,
-                    download_name=f"FICHA_{ficha['numero_ficha']:07d}.pdf")  # #332: en mayúscula
+                    download_name=_nombre_pdf(ficha))  # #332: en mayúscula
 
 
 @dml_bp.route("/<int:id>/enviar-pdf", methods=["POST"])
@@ -1064,19 +1090,21 @@ def enviar_ficha_pdf(id):
         flash("No se pudo generar el PDF.", "error")
         return redirect(url_for("dml.dml_view", id=id))
 
-    numero = f"{ficha['numero_ficha']:07d}"
+    numero = formato_ficha(ficha['numero_ficha'])
     html_body = f"""
     <p>Hola{(' ' + user['nombre']) if user['nombre'] else ''},</p>
     <p>Te adjuntamos la ficha de servicio técnico <strong>#{numero}</strong>
     (estado actual: <strong>{ficha['estado_reparacion']}</strong>).</p>
     <p>Sistema de Gestión DML</p>
     """
+    if ficha['numero_ficha'] is None:  # #407: todavía sin número, va el ticket
+        numero = f"{numero} (ticket {ficha['numero_ticket']})"
     enviado = send_mail(user['email'], f"Ficha DML #{numero}", html_body,
-                        attachments=[(f"FICHA_{numero}.pdf", pdf_bytes)])  # #332
+                        attachments=[(_nombre_pdf(ficha), pdf_bytes)])  # #332
 
     if enviado:
         log_action(user['id'], "SEND_FICHA_PDF", "dml_fichas", id, None,
-                   f"Ficha #{ficha['numero_ficha']} a {user['email']}")
+                   f"Ficha #{formato_ficha(ficha['numero_ficha'])} a {user['email']}")
         flash(f"Te enviamos el PDF de la ficha a {user['email']}.", "success")
     else:
         flash("No se pudo enviar el mail. Probá de nuevo más tarde o descargá el PDF.", "error")

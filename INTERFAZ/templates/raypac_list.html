@@ -155,7 +155,7 @@
                            tenía cómo llegar a la ficha desde su listado. #}
                         {% if user_role == 'RAYPAC' and entry.ficha_id %}
                         <a href="{{ url_for('dml.dml_view', id=entry.ficha_id) }}" class="btn btn-sm btn-outline-info text-nowrap">
-                            <i class="bi bi-file-earmark-text"></i> Ficha #{{ '%07d' % entry.numero_ficha }}
+                            <i class="bi bi-file-earmark-text"></i> Ficha {{ ('#' ~ (entry.numero_ficha|nficha)) if entry.numero_ficha is not none else '(sin N°)' }}
                         </a>
                         {% endif %}
                     </td>

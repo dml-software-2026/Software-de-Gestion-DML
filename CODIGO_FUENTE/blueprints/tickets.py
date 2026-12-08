@@ -276,7 +276,7 @@ def ticket_view(numero_ticket):
         current_step = 4
     elif ticket['enviada_raypac_at']:  # #333: DML la envió, falta el OK de RAYPAC
         current_step = 3
-    elif ticket['numero_ficha']:
+    elif ticket['ficha_id']:  # #407: la ficha puede existir sin número todavía
         current_step = 2
     else:
         current_step = 1

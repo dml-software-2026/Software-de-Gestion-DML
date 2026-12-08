@@ -254,7 +254,7 @@ CREATE TABLE pedidos_repuestos_detalles (
 -- que a su vez depende de dml_fichas(id) -> se agrega al final con ALTER TABLE.
 CREATE TABLE dml_fichas (
     id SERIAL PRIMARY KEY,
-    numero_ficha INTEGER UNIQUE NOT NULL,
+    numero_ficha INTEGER UNIQUE,  -- #407: NULL hasta que se envía a RAYPAC
     raypac_id INTEGER NOT NULL,
     fecha_ingreso DATE,
     tecnico TEXT NOT NULL,

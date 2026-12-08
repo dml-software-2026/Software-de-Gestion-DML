@@ -1,9 +1,23 @@
 from CODIGO_FUENTE.extensions import get_db
 
+SIN_NUMERO = "Sin asignar"
+
+
+def formato_ficha(numero):
+    """#407: N° de ficha con 7 dígitos ("0000883"), o "Sin asignar" si la
+    ficha todavía no se envió a RAYPAC. Filtro de Jinja: {{ n|nficha }}."""
+    return f"{numero:07d}" if numero is not None else SIN_NUMERO
+
 
 def generate_ficha_number():
-    """Genera el próximo número de ficha correlativo."""
+    """Genera el próximo número de ficha correlativo.
+
+    #407: se llama al enviar la ficha a RAYPAC ("lista para retirar"), no al
+    crearla. Toma un lock de la transacción para que dos fichas enviadas a la
+    vez no saquen el mismo número; se libera solo con el commit/rollback.
+    """
     db = get_db()
+    db.execute("SELECT pg_advisory_xact_lock(407)")
     last = db.execute("SELECT MAX(numero_ficha) as max FROM dml_fichas").fetchone()
     return (last['max'] or 500) + 1
 

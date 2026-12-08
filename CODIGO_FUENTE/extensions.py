@@ -574,6 +574,15 @@ def migrate_db():
             db.execute("ALTER TABLE dml_fichas ADD COLUMN IF NOT EXISTS pago_raypac TEXT NOT NULL DEFAULT 'DEBE'")
         if "pago_tecnico" not in column_names:
             db.execute("ALTER TABLE dml_fichas ADD COLUMN IF NOT EXISTS pago_tecnico TEXT NOT NULL DEFAULT 'DEBE'")
+        # #407: el N° de ficha se asigna al enviarla a RAYPAC, así que una
+        # ficha abierta puede no tenerlo. Solo cambia el constraint (no toca
+        # filas); UNIQUE en Postgres admite varios NULL.
+        if db.execute("""
+            SELECT 1 FROM information_schema.columns
+            WHERE table_name = 'dml_fichas' AND column_name = 'numero_ficha' AND is_nullable = 'NO'
+        """).fetchone():
+            db.execute("ALTER TABLE dml_fichas ALTER COLUMN numero_ficha DROP NOT NULL")
+            print("[MIGRATION] numero_ficha ahora admite NULL (#407)")
 
         db.commit()
         print("[MIGRATION] ✅ Campos de acuse de recibo verificados")

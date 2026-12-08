@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Ficha DML #{{ ficha.numero_ficha }}{% endblock %}
+{% block title %}Ficha DML {{ ('#' ~ (ficha.numero_ficha|nficha)) if ficha.numero_ficha is not none else ficha.numero_ticket }}{% endblock %}
 
 {% block content %}
 {# #191: rediseño visual - esta vista era una tabla densa estilo formulario
@@ -14,7 +14,7 @@
 <div class="container mt-4">
     <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
         <div>
-            <h2 class="mb-1"><i class="bi bi-file-earmark-text"></i> Ficha DML #{{ '%07d' % ficha.numero_ficha }}</h2>
+            <h2 class="mb-1"><i class="bi bi-file-earmark-text"></i> Ficha DML {% if ficha.numero_ficha is not none %}#{{ ficha.numero_ficha|nficha }}{% else %}<span class="badge bg-light text-dark border fw-normal align-middle" style="font-size: .55em;" title="El N° de ficha se asigna al enviarla a RAYPAC (lista para retirar)">N° de ficha sin asignar · {{ ficha.numero_ticket }}</span>{% endif %}</h2>
             <p class="text-muted mb-1">
                 {% if raypac %}{{ raypac.cliente }} - {{ raypac.modelo_maquina }} (Serie {{ raypac.numero_serie }}){% endif %}
             </p>
@@ -30,7 +30,8 @@
                     'REPARADA': {'bg': '#0dcaf0', 'border': '#0dcaf0', 'text': '#000000'},
                     'REPARACIÓN COMPLETADA': {'bg': '#0dcaf0', 'border': '#0dcaf0', 'text': '#000000'},
                     'MÁQUINA LISTA PARA RETIRAR': {'bg': '#ffc107', 'border': '#ffc107', 'text': '#000000'},
-                    'MÁQUINA ENTREGADA': {'bg': '#28a745', 'border': '#28a745', 'text': '#ffffff'}
+                    'MÁQUINA ENTREGADA': {'bg': '#28a745', 'border': '#28a745', 'text': '#ffffff'},
+                    'RECIBIDA POR RAYPAC': {'bg': '#198754', 'border': '#198754', 'text': '#ffffff'}
                 } %}
                 {% set estado_style = estado_color.get(ficha.estado_reparacion, {'bg': '#6c757d', 'border': '#6c757d', 'text': '#ffffff'}) %}
                 <span class="badge" style="background-color: {{ estado_style.bg }}; border: 1px solid {{ estado_style.border }}; color: {{ estado_style.text }};">
@@ -111,7 +112,11 @@
                 <li class="list-group-item d-flex flex-wrap align-items-center gap-2 px-0">
                     <span class="text-muted text-nowrap"><i class="bi bi-calendar-event"></i> {{ h.fecha.strftime('%d/%m/%Y %H:%M') }}</span>
                     <span class="badge text-wrap text-start" style="background-color: {{ h_style.bg }}; border: 1px solid {{ h_style.border }}; color: {{ h_style.text }};">{{ h.estado }}</span>
-                    {% if h.usuario %}<small class="text-muted">por {{ h.usuario }}</small>{% endif %}
+                    {% if h.estado == 'RECIBIDA POR RAYPAC' %}
+                    {# #406: el usuario de RAYPAC se llama "RAYPAC": "por RAYPAC" repetía el estado.
+                       Se muestra quién recibió la máquina (se carga al confirmar la recepción). #}
+                    {% if ficha.recibido_por %}<small class="text-muted">recibió {{ ficha.recibido_por }}</small>{% endif %}
+                    {% elif h.usuario %}<small class="text-muted">por {{ h.usuario }}</small>{% endif %}
                 </li>
                 {% endfor %}
             </ul>
