@@ -166,7 +166,14 @@ def _columnas_de(db, tabla):
 
 
 def migrate_db():
-    """Ejecuta migraciones de esquema necesarias."""
+    """Ejecuta migraciones de esquema necesarias.
+
+    Devuelve la lista de errores de las migraciones que fallaron (vacía si
+    salieron todas). Cada bloque atrapa su propio error para que el resto
+    siga corriendo, pero preparar_base() necesita saber si hubo alguno
+    para no darlas por hechas.
+    """
+    fallas = []
     db = get_db()
     try:
         columns = _columnas_de(db, "dml_repuestos")
@@ -225,6 +232,7 @@ def migrate_db():
         db.commit()
         print("[MIGRATIONS] Completadas exitosamente")
     except Exception as e:
+        fallas.append(str(e))
         print(f"Error en migraciones: {e}")
         db.rollback()
 
@@ -245,6 +253,7 @@ def migrate_db():
         print("[MIGRATION] ✅ Campos de contacto cliente verificados")
 
     except Exception as e:
+        fallas.append(str(e))
         print(f"[MIGRATION] ⚠️  Error agregando campos de contacto: {e}")
         db.rollback()
 
@@ -265,6 +274,7 @@ def migrate_db():
         print("[MIGRATION] ✅ Campo numero_correlativo verificado")
 
     except Exception as e:
+        fallas.append(str(e))
         print(f"[MIGRATION] ⚠️  Error agregando numero_correlativo: {e}")
         db.rollback()
 
@@ -306,6 +316,7 @@ def migrate_db():
         print("[MIGRATION] ✅ Tabla clientes verificada y semilla cargada")
 
     except Exception as e:
+        fallas.append(str(e))
         print(f"[MIGRATION] ⚠️  Error creando tabla clientes: {e}")
         db.rollback()
 
@@ -340,6 +351,7 @@ def migrate_db():
         print("[MIGRATION] ✅ Tabla opciones verificada")
 
     except Exception as e:
+        fallas.append(str(e))
         print(f"[MIGRATION] ⚠️  Error creando tabla opciones: {e}")
         db.rollback()
 
@@ -361,6 +373,7 @@ def migrate_db():
         print("[MIGRATION] ✅ Tabla usuarios_notificaciones verificada")
 
     except Exception as e:
+        fallas.append(str(e))
         print(f"[MIGRATION] ⚠️  Error creando tabla usuarios_notificaciones: {e}")
         db.rollback()
 
@@ -381,6 +394,7 @@ def migrate_db():
         db.commit()
         print("[MIGRATION] ✅ usuarios_notificaciones con tipo de aviso (#307)")
     except Exception as e:
+        fallas.append(str(e))
         print(f"[MIGRATION] ⚠️  Error agregando tipo a usuarios_notificaciones: {e}")
         db.rollback()
 
@@ -398,6 +412,7 @@ def migrate_db():
         """)
         db.commit()
     except Exception as e:
+        fallas.append(str(e))
         print(f"[MIGRATION] ⚠️  Error creando tabla avisos_vistos: {e}")
         db.rollback()
 
@@ -425,6 +440,7 @@ def migrate_db():
         """)
         db.commit()
     except Exception as e:
+        fallas.append(str(e))
         print(f"[MIGRATION] ⚠️  Error creando las tablas de pedidos de repuestos: {e}")
         db.rollback()
 
@@ -440,6 +456,7 @@ def migrate_db():
         db.execute("ALTER TABLE pedidos_repuestos_detalles ADD COLUMN IF NOT EXISTS cantidad_recibida INTEGER")
         db.commit()
     except Exception as e:
+        fallas.append(str(e))
         print(f"[MIGRATION] ⚠️  Error agregando el envío a los pedidos de repuestos: {e}")
         db.rollback()
 
@@ -460,6 +477,7 @@ def migrate_db():
         print("[MIGRATION] ✅ Tabla dml_fichas_historial verificada")
 
     except Exception as e:
+        fallas.append(str(e))
         print(f"[MIGRATION] ⚠️  Error creando tabla dml_fichas_historial: {e}")
         db.rollback()
 
@@ -472,6 +490,7 @@ def migrate_db():
         print("[MIGRATION] ✅ Repuestos 'COLOCADO' pasados a 'EN STOCK'")
 
     except Exception as e:
+        fallas.append(str(e))
         print(f"[MIGRATION] ⚠️  Error migrando repuestos 'COLOCADO': {e}")
         db.rollback()
 
@@ -485,6 +504,7 @@ def migrate_db():
         print("[MIGRATION] ✅ Estado 'REPARACIÓN COMPLETADA' pasado a 'REPARADA'")
 
     except Exception as e:
+        fallas.append(str(e))
         print(f"[MIGRATION] ⚠️  Error migrando el estado 'REPARACIÓN COMPLETADA': {e}")
         db.rollback()
 
@@ -513,6 +533,7 @@ def migrate_db():
         print("[MIGRATION] ✅ Campos de estado de envíos verificados")
 
     except Exception as e:
+        fallas.append(str(e))
         print(f"[MIGRATION] ⚠️  Error agregando campos de estado: {e}")
         db.rollback()
 
@@ -525,6 +546,7 @@ def migrate_db():
         db.execute("ALTER TABLE envios_repuestos_detalles ADD COLUMN IF NOT EXISTS cantidad_recibida INTEGER")
         db.commit()
     except Exception as e:
+        fallas.append(str(e))
         print(f"[MIGRATION] ⚠️  Error agregando columnas a envios_repuestos_detalles: {e}")
         db.rollback()
 
@@ -535,6 +557,7 @@ def migrate_db():
         db.execute("ALTER TABLE envios_repuestos ALTER COLUMN numero_remito DROP NOT NULL")
         db.commit()
     except Exception as e:
+        fallas.append(str(e))
         print(f"[MIGRATION] ⚠️  Error dejando opcional el remito de envios_repuestos: {e}")
         db.rollback()
 
@@ -588,6 +611,7 @@ def migrate_db():
         print("[MIGRATION] ✅ Campos de acuse de recibo verificados")
 
     except Exception as e:
+        fallas.append(str(e))
         print(f"[MIGRATION] ⚠️  Error agregando campos de acuse: {e}")
         db.rollback()
 
@@ -638,6 +662,7 @@ def migrate_db():
         print("[MIGRATION] ✅ Flujo Ticket → Ficha configurado")
 
     except Exception as e:
+        fallas.append(str(e))
         print(f"[MIGRATION] ⚠️  Error en migración de flujo: {e}")
         db.rollback()
 
@@ -653,6 +678,7 @@ def migrate_db():
         db.commit()
         print("[MIGRATION] ✅ Fichas en reparación con la lista nueva de partes (#409)")
     except Exception as e:
+        fallas.append(str(e))
         print(f"[MIGRATION] ⚠️  Error pasando las fichas abiertas a las partes nuevas: {e}")
         db.rollback()
 
@@ -669,6 +695,7 @@ def migrate_db():
         print("[MIGRATION] ✅ Campo tipo_entrega verificado")
 
     except Exception as e:
+        fallas.append(str(e))
         print(f"[MIGRATION] ⚠️  Error agregando tipo_entrega: {e}")
         db.rollback()
 
@@ -689,6 +716,7 @@ def migrate_db():
         print("[MIGRATION] ✅ Campos de estado de envío de equipos verificados")
 
     except Exception as e:
+        fallas.append(str(e))
         print(f"[MIGRATION] ⚠️  Error agregando campos de envío de equipos: {e}")
         db.rollback()
 
@@ -702,6 +730,8 @@ def migrate_db():
     # épica, hay que reemplazarlo por un mecanismo real (reset manual desde
     # admin, o seed solo si el usuario no existe todavía) en vez de
     # sobreescribir el hash en cada arranque del server.
+
+    return fallas
 
 
 def _huella_migraciones():
@@ -741,9 +771,17 @@ def preparar_base():
         print("[MIGRATIONS] Sin cambios desde el último arranque, se saltean", file=sys.stderr, flush=True)
         return False
 
-    migrate_db()
+    fallas = migrate_db()
     load_seed_data(db)
     db.commit()
+    if fallas:
+        # Si alguna migración falló no se guarda la huella: así se vuelven a
+        # intentar en el próximo arranque. Antes se guardaba igual y la que
+        # había fallado no se reintentaba nunca más (en prod faltó la tabla
+        # opciones y "Nuevo ingreso" de RAYPAC daba Internal Server Error).
+        print(f"[MIGRATIONS] {len(fallas)} migración(es) fallaron; se reintentan en el próximo arranque",
+              file=sys.stderr, flush=True)
+        return False
     db.execute(
         """INSERT INTO app_meta (clave, valor) VALUES ('migraciones', %s)
            ON CONFLICT (clave) DO UPDATE SET valor = EXCLUDED.valor""",
