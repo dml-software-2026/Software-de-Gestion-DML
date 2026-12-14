@@ -312,7 +312,8 @@ CREATE TABLE dml_partes (
     id SERIAL PRIMARY KEY,
     ficha_id INTEGER NOT NULL,
     nombre_parte TEXT NOT NULL,
-    estado TEXT NOT NULL,
+    estado TEXT NOT NULL,              -- estado actual (lo edita el técnico)
+    estado_ticket TEXT,                -- #430: el del ticket, no cambia
     FOREIGN KEY (ficha_id) REFERENCES dml_fichas (id) ON DELETE CASCADE
 );
  

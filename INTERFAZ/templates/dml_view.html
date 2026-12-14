@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_partes_macros.html" import badge_estado_parte %}
 
 {% block title %}Ficha DML {{ ('#' ~ (ficha.numero_ficha|nficha)) if ficha.numero_ficha is not none else ficha.numero_ticket }}{% endblock %}
 
@@ -137,19 +138,24 @@
                     <thead class="table-light">
                         <tr>
                             <th>Parte</th>
-                            <th>Estado</th>
+                            <th>Estado de ticket</th>
+                            <th>Estado actual</th>
                         </tr>
                     </thead>
                     <tbody>
-                        {% set parte_color = {'BUENO': 'success', 'OK': 'success', 'A PROBAR': 'warning', 'ROTO': 'danger', 'CON TORNILLOS FALTANTES': 'danger', 'FALTANTE': 'danger', 'DESGASTADA': 'warning'} %}
+                        {# #430: el estado de ticket es cómo llegó la máquina; el actual,
+                           el que cargó el técnico. Fichas de la carga histórica: sin
+                           estado de ticket ("—"). #}
                         {% for parte in partes %}
                         <tr>
                             <td>{{ parte.nombre_parte }}</td>
                             {% if parte.nombre_parte == 'OTROS' %}
                             {# #330: texto libre, completo y respetando los saltos de línea #}
+                            <td style="white-space: pre-wrap;">{{ parte.estado_ticket or '-' }}</td>
                             <td style="white-space: pre-wrap;">{{ parte.estado or '-' }}</td>
                             {% else %}
-                            <td><span class="badge bg-{{ parte_color.get(parte.estado, 'secondary') }}">{{ parte.estado or 'BUENO' }}</span></td>
+                            <td>{{ badge_estado_parte(parte.estado_ticket) }}</td>
+                            <td>{{ badge_estado_parte(parte.estado, 'BUENO') }}</td>
                             {% endif %}
                         </tr>
                         {% endfor %}

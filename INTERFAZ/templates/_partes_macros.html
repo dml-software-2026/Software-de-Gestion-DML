@@ -1,0 +1,13 @@
+{# #430: estado de una parte de la ficha como badge de color. Lo usan la
+   vista y la edición de la ficha, para el "Estado de ticket" y el "Estado
+   actual". vacio = lo que se muestra si la parte no tiene estado (las fichas
+   de la carga histórica no tienen estado de ticket). #}
+{% macro badge_estado_parte(estado, vacio='—') %}
+{%- set colores = {'BUENO': 'success', 'OK': 'success', 'A PROBAR': 'warning', 'ROTO': 'danger',
+                   'CON TORNILLOS FALTANTES': 'danger', 'FALTANTE': 'danger', 'DESGASTADA': 'warning'} -%}
+{%- if estado -%}
+<span class="badge bg-{{ colores.get(estado, 'secondary') }} text-wrap text-start">{{ estado }}</span>
+{%- else -%}
+<span class="text-muted">{{ vacio }}</span>
+{%- endif -%}
+{% endmacro %}

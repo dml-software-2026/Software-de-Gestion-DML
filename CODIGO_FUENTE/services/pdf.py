@@ -210,25 +210,34 @@ def generar_pdf_ficha(ficha_id: int) -> bytes:
     # con la columna "Estado" (y ahora, en su propia tabla de ancho
     # completo, ni siquiera hace falta que bajen de línea).
     story.append(Paragraph("ESTADO DEL EQUIPO", heading_style))
-    parts_rows = [[_cell("PARTE", parts_header_style), _cell("Estado", parts_header_style)]]
+    # #430: dos estados por parte: el del ticket (cómo llegó) y el actual.
+    parts_rows = [[_cell("PARTE", parts_header_style), _cell("Estado de ticket", parts_header_style),
+                   _cell("Estado actual", parts_header_style)]]
     if partes:
         for p in partes:
             if p['nombre_parte'] == "OTROS":
                 # #330: texto libre. Paragraph lo envuelve; los saltos de línea
                 # se pasan a <br/> (escapando antes el resto del texto).
+                ticket_cell = Paragraph(xml_escape(p['estado_ticket'] or "").replace("\n", "<br/>"), parts_cell_style)
                 estado_cell = Paragraph(xml_escape(p['estado'] or "").replace("\n", "<br/>"), parts_cell_style)
             else:
+                # Fichas de la carga histórica: sin ticket, sin estado de ticket
+                ticket_cell = _cell(p['estado_ticket'] or "—", parts_cell_style)
                 estado_cell = _cell(p['estado'] or "POR INSPECCIONAR", parts_cell_style)
             parts_rows.append([
                 _cell(p['nombre_parte'] or "", parts_cell_style),
+                ticket_cell,
                 estado_cell,
             ])
     else:
         for _parte in PARTES_EQUIPO:  # #409: una fila vacía por parte
-            parts_rows.append([_cell("", parts_cell_style), _cell("", parts_cell_style)])
+            parts_rows.append([_cell("", parts_cell_style) for _ in range(3)])
 
     # #409: con 24 partes la tabla puede seguir en la hoja 2: repite el encabezado
-    parts_table = Table(parts_rows, colWidths=[3.5*inch, 3.6*inch], repeatRows=1)
+    # #430: anchos medidos con stringWidth a 8 pt + 12 pt de padding: la parte
+    # más larga ("PLATINA DE RUEDA DE ARRASTRE") necesita 2,06in y el estado más
+    # largo ("CON TORNILLOS FALTANTES") 1,75in. Total 7,1in como el resto.
+    parts_table = Table(parts_rows, colWidths=[2.5*inch, 2.3*inch, 2.3*inch], repeatRows=1)
     parts_table.setStyle(TableStyle([
         ('GRID', (0, 0), (-1, -1), 1, colors.black),
         ('BACKGROUND', (0, 0), (-1, 0), colors.lightgrey),
