@@ -27,7 +27,7 @@ from CODIGO_FUENTE.services.flujo import build_flow_steps
 from CODIGO_FUENTE.services.mail import get_destinatarios, send_mail
 from CODIGO_FUENTE.services.numeracion import formato_ficha, generate_ficha_number
 from CODIGO_FUENTE.services.opciones import MANO_DE_OBRA, TECNICO, opcion_activa
-from CODIGO_FUENTE.services.partes import ordenar_partes
+from CODIGO_FUENTE.services.partes import estado_de_ticket, ordenar_partes
 from CODIGO_FUENTE.services.pdf import generar_pdf_ficha
 from CODIGO_FUENTE.services.stock import (
     actualizar_estadistica_repuesto,
@@ -270,16 +270,15 @@ def dml_new(raypac_id):
         # Partes estándar, con el estado que se cargó en la inspección
         # visual del ticket. #409: la lista sale de PARTES_EQUIPO (config.py);
         # un ticket de antes no tiene las partes nuevas -> quedan sin revisar.
+        # #330: OTROS es texto libre; vacío si no se escribió nada en el ticket.
+        # #430: se guarda dos veces: estado_ticket (cómo llegó, no cambia) y
+        # estado (el actual, que arranca igual y lo cambia el técnico).
         for parte_nombre, ticket_col in PARTES_EQUIPO:
             valor = ticket[ticket_col] if ticket_col in ticket.keys() else None
-            if parte_nombre == PARTE_OTROS:
-                # #330: OTROS es texto libre; vacío si no se escribió nada en el ticket
-                estado = valor or ""
-            else:
-                estado = valor or PARTE_SIN_REVISAR
+            estado = estado_de_ticket(parte_nombre, valor)
             db.execute(
-                "INSERT INTO dml_partes (ficha_id, nombre_parte, estado) VALUES (%s, %s, %s)",
-                (ficha_id, parte_nombre, estado)
+                "INSERT INTO dml_partes (ficha_id, nombre_parte, estado, estado_ticket) VALUES (%s, %s, %s, %s)",
+                (ficha_id, parte_nombre, estado, estado)
             )
 
         # Un solo commit: si algo falla no queda una ficha a medio crear

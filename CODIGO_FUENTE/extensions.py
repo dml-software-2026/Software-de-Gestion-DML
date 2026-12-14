@@ -682,6 +682,21 @@ def migrate_db():
         print(f"[MIGRATION] ⚠️  Error pasando las fichas abiertas a las partes nuevas: {e}")
         db.rollback()
 
+    # Migración #430: cada parte guarda también su "Estado de ticket" (cómo
+    # llegó la máquina), aparte del estado actual que edita el técnico. Las
+    # fichas que ya existían lo toman de su ticket; va después de la del #409
+    # para que las partes que esa agrega también lo tengan.
+    try:
+        from CODIGO_FUENTE.services.partes import completar_estado_ticket
+        db.execute("ALTER TABLE dml_partes ADD COLUMN IF NOT EXISTS estado_ticket TEXT")
+        completar_estado_ticket(db)
+        db.commit()
+        print("[MIGRATION] ✅ Partes con estado de ticket (#430)")
+    except Exception as e:
+        fallas.append(str(e))
+        print(f"[MIGRATION] ⚠️  Error completando el estado de ticket de las partes: {e}")
+        db.rollback()
+
     # Migración: Agregar tipo_entrega a envios_repuestos
     try:
         print("[MIGRATION] Verificando campo tipo_entrega en envios_repuestos...")

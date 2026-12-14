@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_partes_macros.html" import badge_estado_parte %}
 
 {% block title %}Editar Ficha DML {{ ('#' ~ (ficha.numero_ficha|nficha)) if ficha.numero_ficha is not none else ficha.numero_ticket }}{% endblock %}
 
@@ -105,34 +106,59 @@
                 <!-- SECCIÓN 3: ESTADO DEL EQUIPO (PARTES) -->
                 <div class="bg-primary text-white fw-bold p-2 rounded mb-3">ESTADO DEL EQUIPO</div>
 
-                <div class="row mb-4">
-                    {# #409: el campo va por id de la parte (no por posición), así el orden
-                       en pantalla (el de la ficha modelo) no tiene que coincidir con el de la
-                       base. Opciones desde OPCIONES_ESTADO_PARTE; "Sin revisar" si todavía no
-                       se inspeccionó; un estado viejo que no está en la lista se conserva. #}
+                {# #430: tabla Parte | Estado de ticket | Estado actual. El estado de
+                   ticket es cómo llegó la máquina y no se edita; el actual es el que
+                   cambia el técnico. Se arma con la grilla de Bootstrap y no con un
+                   <table>: dentro de .table-responsive el desplegable de cada parte
+                   quedaría cortado. En el celular cada parte queda en un bloque.
+                   #409: el campo va por id de la parte (no por posición), así el orden
+                   en pantalla (el de la ficha modelo) no tiene que coincidir con el de la
+                   base. Opciones desde OPCIONES_ESTADO_PARTE; "Sin revisar" si todavía no
+                   se inspeccionó; un estado viejo que no está en la lista se conserva. #}
+                <div class="border rounded mb-4 partes-ficha">
+                    <div class="row g-0 d-none d-md-flex bg-light fw-bold small border-bottom">
+                        <div class="col-md-4 p-2">Parte</div>
+                        <div class="col-md-3 p-2">Estado de ticket</div>
+                        <div class="col-md-5 p-2">Estado actual</div>
+                    </div>
                     {% for parte in partes %}
-                    {% if parte.nombre_parte == parte_otros %}
-                    {# #330: OTROS es texto libre y sale completo en la vista y el PDF #}
-                    <div class="col-12 mb-3">
-                        <label class="form-label fw-bold" for="parte_{{ parte.id }}">OTROS:</label>
-                        <textarea name="parte_{{ parte.id }}" id="parte_{{ parte.id }}" class="form-control" rows="2" maxlength="500"
-                                  placeholder="Otras observaciones del estado del equipo (opcional)">{{ parte.estado or '' }}</textarea>
+                    <div class="row g-0 align-items-center {% if not loop.first %}border-top{% endif %}">
+                        <div class="col-12 col-md-4 px-2 pt-2 pb-md-2">
+                            <label class="form-label fw-bold mb-0" for="parte_{{ parte.id }}">{{ parte.nombre_parte }}</label>
+                        </div>
+                        {% if parte.nombre_parte == parte_otros %}
+                        {# #330: OTROS es texto libre y sale completo en la vista y el PDF #}
+                        <div class="col-12 col-md-3 px-2 py-1 py-md-2">
+                            <span class="d-md-none small text-muted">Estado de ticket:</span>
+                            {% if parte.estado_ticket %}
+                            <div class="small" style="white-space: pre-wrap;">{{ parte.estado_ticket }}</div>
+                            {% else %}<span class="text-muted">—</span>{% endif %}
+                        </div>
+                        <div class="col-12 col-md-5 px-2 pb-2 pt-md-2">
+                            <span class="d-md-none small text-muted">Estado actual:</span>
+                            <textarea name="parte_{{ parte.id }}" id="parte_{{ parte.id }}" class="form-control" rows="2" maxlength="500"
+                                      placeholder="Otras observaciones del estado del equipo (opcional)">{{ parte.estado or '' }}</textarea>
+                        </div>
+                        {% else %}
+                        {% set sin_revisar = not parte.estado or parte.estado == parte_sin_revisar %}
+                        <div class="col-12 col-md-3 px-2 py-1 py-md-2">
+                            <span class="d-md-none small text-muted">Estado de ticket:</span>
+                            {{ badge_estado_parte(parte.estado_ticket) }}
+                        </div>
+                        <div class="col-12 col-md-5 px-2 pb-2 pt-md-2">
+                            <span class="d-md-none small text-muted">Estado actual:</span>
+                            <select name="parte_{{ parte.id }}" id="parte_{{ parte.id }}" class="js-select-enhance">
+                                <option value="" {% if sin_revisar %}selected{% endif %}>— Sin revisar —</option>
+                                {% for op in opciones_estado_parte %}
+                                <option value="{{ op }}" {% if parte.estado == op %}selected{% endif %}>{{ op }}</option>
+                                {% endfor %}
+                                {% if not sin_revisar and parte.estado not in opciones_estado_parte %}
+                                <option value="{{ parte.estado }}" selected>{{ parte.estado }} (dato anterior)</option>
+                                {% endif %}
+                            </select>
+                        </div>
+                        {% endif %}
                     </div>
-                    {% else %}
-                    {% set sin_revisar = not parte.estado or parte.estado == parte_sin_revisar %}
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label fw-bold" for="parte_{{ parte.id }}">{{ parte.nombre_parte }}:</label>
-                        <select name="parte_{{ parte.id }}" id="parte_{{ parte.id }}" class="js-select-enhance">
-                            <option value="" {% if sin_revisar %}selected{% endif %}>— Sin revisar —</option>
-                            {% for op in opciones_estado_parte %}
-                            <option value="{{ op }}" {% if parte.estado == op %}selected{% endif %}>{{ op }}</option>
-                            {% endfor %}
-                            {% if not sin_revisar and parte.estado not in opciones_estado_parte %}
-                            <option value="{{ parte.estado }}" selected>{{ parte.estado }} (dato anterior)</option>
-                            {% endif %}
-                        </select>
-                    </div>
-                    {% endif %}
                     {% endfor %}
                 </div>
 
