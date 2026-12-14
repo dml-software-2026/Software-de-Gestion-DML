@@ -1,6 +1,6 @@
 # Manual de uso — Software de Gestión DML
 
-Actualizado al 08/12/2026.
+Actualizado al 14/12/2026.
 
 ## Primeros pasos
 
@@ -52,7 +52,7 @@ Toda máquina sigue los mismos 8 pasos: RAYPAC la carga y la envía, DML la reci
 4. **DML** crea el ticket (**Crear Ticket**).
 5. **DML** crea la ficha (**Crear Ficha DML**).
 6. **DML** repara y completa la ficha (**Guardar Cambios**).
-7. **DML** devuelve la máquina (**Enviar a RAYPAC**).
+7. **DML** filma el video de la máquina andando y la devuelve (**Enviar a RAYPAC**).
 8. **RAYPAC** confirma que la recibió (**Confirmar recepción**).
 
 Cada paso se habilita cuando termina el anterior: por ejemplo, no se puede crear el ticket hasta que DML dio de alta la máquina. En la ficha, la vista del ticket y el ingreso de RAYPAC hay una barra de progreso que muestra en qué paso está.
@@ -67,8 +67,8 @@ Mientras DML la repara, la ficha pasa por estos estados. Los dos últimos los po
 | EN REPARACIÓN | El técnico está trabajando en la máquina |
 | A LA ESPERA DE REPUESTOS | Falta un repuesto para seguir |
 | A LA ESPERA DE APROBACIÓN DE PRESUPUESTO | Se mandó un presupuesto y se espera la respuesta |
-| REPARADA | La reparación terminó |
-| MÁQUINA LISTA PARA RETIRAR | DML tocó **Enviar a RAYPAC** |
+| REPARADA | La reparación terminó, pero todavía falta filmar el video de la máquina funcionando |
+| MÁQUINA LISTA PARA RETIRAR | El video ya está filmado y DML tocó **Enviar a RAYPAC** |
 | MÁQUINA ENTREGADA | RAYPAC tocó **Confirmar Recepción**: la ficha queda cerrada |
 
 Desde MÁQUINA LISTA PARA RETIRAR ya no se puede volver a un estado anterior. Si hace falta, lo corrige ADMIN.
@@ -99,6 +99,7 @@ Si te equivocaste en algo después de freezar, pedile a ADMIN que lo desfreeze: 
 - En la sección **RAYPAC**, cada ingreso muestra si ya llegó a DML (columna Envío a DML) y en qué estado está su ficha. Se puede buscar por cliente, N° de serie o comercial, y bajar la lista con **Descargar Excel**.
 - En **Fichas ST** y **Tickets** se ve el detalle de cada reparación. En Tickets, la columna Cliente permite buscar también por cliente.
 - **Estadísticas** muestra el uso de repuestos y las reparaciones.
+- Una ficha en **REPARADA** todavía no está lista: falta que DML filme el video de la máquina funcionando. Está lista para retirar cuando pasa a MÁQUINA LISTA PARA RETIRAR.
 
 ### Recibir una máquina reparada
 
@@ -152,7 +153,7 @@ El técnico recibe cada máquina, abre su ticket y su ficha, la repara y la devu
 
 1. Desde el ticket tocá **Crear Ficha DML**. La ficha se crea sin número (dice "N° de ficha sin asignar") y se abre directamente para editarla. El número se asigna al enviarla a RAYPAC.
 2. Completá lo que vayas sabiendo y tocá **Guardar Cambios** cada vez:
-   - **Estado de la Reparación** (ver la tabla de estados en "El recorrido de una máquina").
+   - **Estado de la Reparación** (ver la tabla de estados en "El recorrido de una máquina"). Cuando terminás de reparar, ponela en **REPARADA**: quiere decir que falta filmar el video.
    - **Diagnóstico de Reparación**, después de reparar (mínimo 10 caracteres).
    - Estado de cada parte, Nº de ciclos, horas adicionales, mecanizado y **Mano de Obra**.
    - Una parte que todavía no revisaste dejala en **— Sin revisar —**: se guarda como POR INSPECCIONAR.
@@ -162,9 +163,10 @@ El técnico recibe cada máquina, abre su ticket y su ficha, la repara y la devu
 
 ### Devolver la máquina a RAYPAC
 
-1. Abrí la ficha y tocá **Enviar a RAYPAC**.
-2. El sistema revisa que estén el remito de salida, el diagnóstico y el técnico, que haya al menos una parte revisada o un repuesto cargado, y que no quede ningún repuesto EN FALTA. Si falta algo, lo lista en rojo.
-3. Si está todo, la ficha recibe su número (el siguiente al último asignado), pasa a MÁQUINA LISTA PARA RETIRAR, el ticket se cierra y al comercial le llega un mail.
+1. Filmá el video de la máquina funcionando.
+2. Abrí la ficha y tocá **Enviar a RAYPAC**. MÁQUINA LISTA PARA RETIRAR no se elige a mano en el estado: la pone el sistema con este botón.
+3. El sistema revisa que estén el remito de salida, el diagnóstico y el técnico, que haya al menos una parte revisada o un repuesto cargado, y que no quede ningún repuesto EN FALTA. Si falta algo, lo lista en rojo.
+4. Si está todo, la ficha recibe su número (el siguiente al último asignado), pasa a MÁQUINA LISTA PARA RETIRAR, el ticket se cierra y al comercial le llega un mail.
 
 Hasta que RAYPAC confirme la recepción, la ficha se puede seguir editando. Después queda bloqueada: para corregirla, RAYPAC o ADMIN la desbloquean con los últimos 4 dígitos del remito de salida.
 
@@ -191,6 +193,7 @@ Repuestos maneja el stock del depósito de DML: recibe lo que manda RAYPAC y pre
 - **+ Nuevo Repuesto** da de alta un código que no existe. **Editar** corrige la cantidad o los datos de uno.
 - Borrar un repuesto lo puede hacer solo ADMIN.
 - Cuando un repuesto queda con poco stock, el sistema manda un mail de alerta a las direcciones que carga ADMIN.
+- En **Fichas ST** podés consultar las fichas, sin editarlas. Una ficha en **REPARADA** ya está reparada, pero todavía falta filmar el video antes de devolverla a RAYPAC.
 
 ### Recibir un envío de repuestos de RAYPAC
 
@@ -253,6 +256,7 @@ En **Admin** → **Listas** se manejan las opciones de los desplegables, con una
 
 ### Otras tareas de ADMIN
 
+- **Fichas en REPARADA:** la reparación terminó, pero falta filmar el video de la máquina funcionando. Con el video filmado, se toca **Enviar a RAYPAC** y la ficha pasa a MÁQUINA LISTA PARA RETIRAR.
 - **Desfreezar un ingreso de RAYPAC:** en el ingreso, **Desfreezar Definitivamente** con los últimos 4 dígitos del remito. Vuelve a quedar editable.
 - **Desbloquear una ficha ya recibida:** con los últimos 4 dígitos del remito de salida o con tu propia contraseña.
 - **Cargar stock desde la planilla:** reemplaza el stock de DML con la planilla del cliente. Lo que se haya movido en el sistema después de la fecha de la planilla se pierde, así que descargá un backup antes.
