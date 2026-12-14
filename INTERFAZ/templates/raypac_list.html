@@ -51,10 +51,30 @@
         </form>
     </div>
 
+    {# #432: RAYPAC/ADMIN tildan las máquinas sin freezar que viajan juntas y
+       las envían con un mismo remito (modal de abajo). #}
+    {% set puede_enviar = session.get('user_id') and not readonly and user_role in ['ADMIN', 'RAYPAC'] %}
+    {% set hay_sin_freezar = entries | rejectattr('is_frozen') | list | length > 0 %}
+    {% if puede_enviar and hay_sin_freezar %}
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        <button type="button" id="btn-enviar-varias" class="btn btn-success" disabled
+                data-bs-toggle="modal" data-bs-target="#modalEnviarVarias">
+            <i class="bi bi-truck"></i> Enviar seleccionadas (<span id="cant-seleccionadas">0</span>)
+        </button>
+        <small class="text-muted">Tildá las máquinas que viajan juntas con el mismo remito.</small>
+    </div>
+    {% endif %}
+
     <div class="table-responsive">
         <table class="table table-sm table-hover table-striped tabla-ajustada">
             <thead class="table-dark">
                 <tr>
+                    {% if puede_enviar and hay_sin_freezar %}
+                    <th class="text-center">
+                        <input type="checkbox" class="form-check-input" id="tildar-todas"
+                               aria-label="Tildar todas las máquinas sin freezar" title="Tildar todas">
+                    </th>
+                    {% endif %}
                     <th>ID</th>
                     <th>Fecha Recepción</th>
                     <th>Tipo</th>
@@ -73,6 +93,17 @@
             <tbody>
                 {% for entry in entries %}
                 <tr>
+                    {% if puede_enviar and hay_sin_freezar %}
+                    <td class="text-center">
+                        {% if not entry.is_frozen %}
+                        <input type="checkbox" class="form-check-input js-enviar-maquina" name="ids" value="{{ entry.id }}"
+                               form="form-enviar-varias" style="width: 1.3em; height: 1.3em;"
+                               data-cliente="{{ entry.cliente or '-' }}" data-serie="{{ entry.numero_serie or '-' }}"
+                               data-modelo="{{ entry.modelo_maquina or '-' }}"
+                               aria-label="Enviar la máquina {{ entry.numero_serie or entry.id }}">
+                        {% endif %}
+                    </td>
+                    {% endif %}
                     <td style="color: black;"><strong>#{{ entry.id }}</strong></td>
                     <td style="color: black;">{{ entry.fecha_recepcion }}</td>
                     <td><span class="badge" style="background-color: #17a2b8; color: black; font-size: 12px;">{{ entry.tipo_solicitud }}</span></td>
@@ -180,10 +211,100 @@
     </div>
 </div>
 
+{% if puede_enviar and hay_sin_freezar %}
+{# #432: mismo campo de remito que el freezado de una máquina (raypac_view.html) #}
+<div class="modal fade" id="modalEnviarVarias" tabindex="-1" aria-labelledby="modalEnviarVariasLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-scrollable">
+        <form method="POST" action="{{ url_for('raypac.raypac_freeze_varias') }}" id="form-enviar-varias" class="modal-content">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title" id="modalEnviarVariasLabel"><i class="bi bi-truck"></i> Freezar y enviar a ST</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2">Se freezan y se envían juntas, con el mismo remito:</p>
+                <ul class="list-group mb-3" id="lista-enviar-varias"></ul>
+                <label for="remito-varias" class="form-label fw-bold">N° de remito</label>
+                <input type="text" name="numero_remito" id="remito-varias" class="form-control" placeholder="N° de remito (ej: 4321)"
+                       inputmode="numeric" pattern="[0-9]{1,8}|[0-9]{4,5}-[0-9]{8}" maxlength="14" required
+                       title="Escribí solo el número del remito (ej: 4321). El sistema lo completa a 00001-00004321.">
+                <small class="text-muted d-block mt-1">💡 Escribí solo el número: 4321 → 00001-00004321</small>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-success"><i class="bi bi-lock"></i> Freezar y Enviar a ST</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+
 <script>
-// Auto-refresh cada 45 segundos
-setTimeout(function() {
-    location.reload();
-}, 45000);
+// #432: casillas para enviar varias máquinas juntas
+(function () {
+    const boton = document.getElementById('btn-enviar-varias');
+    if (!boton) return;
+    const casillas = Array.from(document.querySelectorAll('.js-enviar-maquina'));
+    const todas = document.getElementById('tildar-todas');
+    const contador = document.getElementById('cant-seleccionadas');
+    const lista = document.getElementById('lista-enviar-varias');
+
+    function tildadas() { return casillas.filter(function (c) { return c.checked; }); }
+
+    function actualizar() {
+        const n = tildadas().length;
+        contador.textContent = n;
+        boton.disabled = n === 0;
+        if (todas) {
+            todas.checked = n > 0 && n === casillas.length;
+            todas.indeterminate = n > 0 && n < casillas.length;
+        }
+    }
+    casillas.forEach(function (c) { c.addEventListener('change', actualizar); });
+    if (todas) {
+        todas.addEventListener('change', function () {
+            casillas.forEach(function (c) { c.checked = todas.checked; });
+            actualizar();
+        });
+    }
+
+    // Al abrir el modal, la lista de las tildadas (textContent: sin HTML de los datos)
+    document.getElementById('modalEnviarVarias').addEventListener('show.bs.modal', function () {
+        lista.innerHTML = '';
+        tildadas().forEach(function (c) {
+            const li = document.createElement('li');
+            li.className = 'list-group-item';
+            const serie = document.createElement('strong');
+            serie.textContent = c.dataset.serie;
+            const detalle = document.createElement('div');
+            detalle.className = 'small text-muted';
+            detalle.textContent = c.dataset.cliente + ' · ' + c.dataset.modelo;
+            li.appendChild(serie);
+            li.appendChild(detalle);
+            lista.appendChild(li);
+        });
+    });
+    document.getElementById('modalEnviarVarias').addEventListener('shown.bs.modal', function () {
+        document.getElementById('remito-varias').focus();
+    });
+    document.getElementById('form-enviar-varias').addEventListener('submit', function (e) {
+        const btn = e.target.querySelector('button[type="submit"]');
+        btn.disabled = true;  // un doble clic no manda dos veces
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Enviando...';
+    });
+    actualizar();
+})();
+
+// Auto-refresh cada 45 segundos. #432: no mientras haya máquinas tildadas o
+// el modal de envío abierto, para no perder la selección; se reintenta después.
+function refrescarLista() {
+    const tildando = document.querySelector('.js-enviar-maquina:checked') || document.querySelector('.modal.show');
+    if (tildando) {
+        setTimeout(refrescarLista, 45000);
+    } else {
+        location.reload();
+    }
+}
+setTimeout(refrescarLista, 45000);
 </script>
 {% endblock %}
