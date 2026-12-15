@@ -22,7 +22,7 @@ from CODIGO_FUENTE.config import BASE_DIR, PARTES_EQUIPO
 from CODIGO_FUENTE.extensions import get_db
 from CODIGO_FUENTE.services.fechas import fecha_ddmmaaaa
 from CODIGO_FUENTE.services.numeracion import formato_ficha
-from CODIGO_FUENTE.services.partes import ordenar_partes
+from CODIGO_FUENTE.services.partes import ordenar_partes, repuestos_por_parte
 from CODIGO_FUENTE.services.ubicacion_fisica import SIN_UBICACION
 
 # Mismo logo que usa la navbar de la app (INTERFAZ/static/logo.png) - #263.
@@ -103,7 +103,8 @@ def generar_pdf_ficha(ficha_id: int) -> bytes:
     es_otra = bool(raypac) and (raypac['modelo_maquina'] or "").startswith("OTRA: ")  # #340: cargador, batería suelta
     # #409: en el orden de la ficha modelo del cliente, igual que en pantalla
     partes = ordenar_partes(db.execute("SELECT * FROM dml_partes WHERE ficha_id = %s", (ficha_id,)).fetchall())
-    repuestos = db.execute("SELECT * FROM dml_repuestos WHERE ficha_id = %s", (ficha_id,)).fetchall()
+    repuestos = db.execute("SELECT * FROM dml_repuestos WHERE ficha_id = %s ORDER BY id", (ficha_id,)).fetchall()
+    por_parte = repuestos_por_parte(repuestos)  # #431
 
     # Crear PDF
     buffer = BytesIO()
@@ -212,7 +213,7 @@ def generar_pdf_ficha(ficha_id: int) -> bytes:
     story.append(Paragraph("ESTADO DEL EQUIPO", heading_style))
     # #430: dos estados por parte: el del ticket (cómo llegó) y el actual.
     parts_rows = [[_cell("PARTE", parts_header_style), _cell("Estado de ticket", parts_header_style),
-                   _cell("Estado actual", parts_header_style)]]
+                   _cell("Estado actual", parts_header_style), _cell("Repuesto", parts_header_style)]]
     if partes:
         for p in partes:
             if p['nombre_parte'] == "OTROS":
@@ -224,20 +225,26 @@ def generar_pdf_ficha(ficha_id: int) -> bytes:
                 # Fichas de la carga histórica: sin ticket, sin estado de ticket
                 ticket_cell = _cell(p['estado_ticket'] or "—", parts_cell_style)
                 estado_cell = _cell(p['estado'] or "POR INSPECCIONAR", parts_cell_style)
+            # #431: solo el código, uno por renglón. Las cantidades y los de
+            # "Otros" están en la tabla REPUESTOS COLOCADOS.
+            codigos = [r['codigo_repuesto'] for r in por_parte.get(p['nombre_parte'], [])]
+            repuesto_cell = Paragraph("<br/>".join(xml_escape(c) for c in codigos), parts_cell_style)
             parts_rows.append([
                 _cell(p['nombre_parte'] or "", parts_cell_style),
                 ticket_cell,
                 estado_cell,
+                repuesto_cell,
             ])
     else:
         for _parte in PARTES_EQUIPO:  # #409: una fila vacía por parte
-            parts_rows.append([_cell("", parts_cell_style) for _ in range(3)])
+            parts_rows.append([_cell("", parts_cell_style) for _ in range(4)])
 
     # #409: con 24 partes la tabla puede seguir en la hoja 2: repite el encabezado
-    # #430: anchos medidos con stringWidth a 8 pt + 12 pt de padding: la parte
-    # más larga ("PLATINA DE RUEDA DE ARRASTRE") necesita 2,06in y el estado más
-    # largo ("CON TORNILLOS FALTANTES") 1,75in. Total 7,1in como el resto.
-    parts_table = Table(parts_rows, colWidths=[2.5*inch, 2.3*inch, 2.3*inch], repeatRows=1)
+    # #430/#431: anchos medidos con stringWidth a 8 pt + 12 pt de padding: la
+    # parte más larga ("PLATINA DE RUEDA DE ARRASTRE") necesita 2,06in, el estado
+    # más largo ("CON TORNILLOS FALTANTES") 1,75in y un código (B300019L) 0,68in.
+    # Total 7,1in como el resto.
+    parts_table = Table(parts_rows, colWidths=[2.2*inch, 1.95*inch, 1.95*inch, 1.0*inch], repeatRows=1)
     parts_table.setStyle(TableStyle([
         ('GRID', (0, 0), (-1, -1), 1, colors.black),
         ('BACKGROUND', (0, 0), (-1, 0), colors.lightgrey),

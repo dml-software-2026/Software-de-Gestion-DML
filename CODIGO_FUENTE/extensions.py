@@ -697,6 +697,16 @@ def migrate_db():
         print(f"[MIGRATION] ⚠️  Error completando el estado de ticket de las partes: {e}")
         db.rollback()
 
+    # Migración #431: cada repuesto guarda a qué parte de la ficha va. Los que
+    # ya estaban cargados quedan sin parte (NULL) y no aparecen en la tabla.
+    try:
+        db.execute("ALTER TABLE dml_repuestos ADD COLUMN IF NOT EXISTS parte TEXT")
+        db.commit()
+    except Exception as e:
+        fallas.append(str(e))
+        print(f"[MIGRATION] ⚠️  Error agregando la parte de los repuestos: {e}")
+        db.rollback()
+
     # Migración: Agregar tipo_entrega a envios_repuestos
     try:
         print("[MIGRATION] Verificando campo tipo_entrega en envios_repuestos...")

@@ -28,6 +28,7 @@ from CODIGO_FUENTE.config import (
     PARTE_OTROS,
     PARTE_SIN_REVISAR,
     PARTES_EQUIPO,
+    REPUESTO_SIN_PARTE,
     Config,
     validar_secret_key,
 )
@@ -67,6 +68,7 @@ app.jinja_env.globals.update(
     opciones_estado_parte=OPCIONES_ESTADO_PARTE,
     parte_otros=PARTE_OTROS,
     parte_sin_revisar=PARTE_SIN_REVISAR,
+    repuesto_sin_parte=REPUESTO_SIN_PARTE,  # #431
 )
 app.jinja_env.filters['fecha'] = fecha_ddmmaaaa  # #332: {{ valor|fecha }} -> dd/mm/aaaa
 app.jinja_env.filters['nficha'] = formato_ficha  # #407: {{ n|nficha }} -> 0000883 / Sin asignar

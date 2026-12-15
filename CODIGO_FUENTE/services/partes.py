@@ -6,7 +6,13 @@ no cambia; estado es el estado actual, el que edita el técnico.
 Las fichas viejas pueden tener nombres de antes (CARCAZA, CUBRE FEEDWHEEL...)
 o menos partes; acá se ordenan todas igual, según PARTES_EQUIPO (config.py).
 """
-from CODIGO_FUENTE.config import PARTE_OTROS, PARTE_SIN_REVISAR, PARTES_EQUIPO, PARTES_NOMBRES_VIEJOS
+from CODIGO_FUENTE.config import (
+    PARTE_OTROS,
+    PARTE_SIN_REVISAR,
+    PARTES_EQUIPO,
+    PARTES_NOMBRES_VIEJOS,
+    REPUESTO_SIN_PARTE,
+)
 
 # Ficha "abierta" para #409: todavía en reparación. No alcanza con is_closed y
 # enviada_raypac_at: hay fichas viejas entregadas que nunca se marcaron
@@ -41,6 +47,17 @@ def _posicion(nombre_parte):
 def ordenar_partes(partes):
     """Las filas de dml_partes en el orden de la ficha modelo del cliente."""
     return sorted(partes, key=lambda p: (_posicion(p["nombre_parte"]), p["id"]))
+
+
+def repuestos_por_parte(repuestos):
+    """#431: {nombre de la parte: [repuestos]} para la columna Repuesto de la
+    tabla de partes. Quedan afuera los de "Otros" (REPUESTO_SIN_PARTE) y los
+    de antes del #431, que no tienen parte (NULL)."""
+    por_parte = {}
+    for r in repuestos:
+        if r["parte"] and r["parte"] != REPUESTO_SIN_PARTE:
+            por_parte.setdefault(r["parte"], []).append(r)
+    return por_parte
 
 
 def actualizar_fichas_abiertas(db):
