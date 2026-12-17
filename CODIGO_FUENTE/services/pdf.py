@@ -1,4 +1,5 @@
 import os
+import re
 from io import BytesIO
 from xml.sax.saxutils import escape as xml_escape
 
@@ -21,6 +22,7 @@ from reportlab.platypus import (
 from CODIGO_FUENTE.config import BASE_DIR, PARTES_EQUIPO
 from CODIGO_FUENTE.extensions import get_db
 from CODIGO_FUENTE.services.fechas import fecha_ddmmaaaa
+from CODIGO_FUENTE.services.manual import manual_de
 from CODIGO_FUENTE.services.numeracion import formato_ficha
 from CODIGO_FUENTE.services.partes import ordenar_partes, repuestos_por_parte
 from CODIGO_FUENTE.services.ubicacion_fisica import SIN_UBICACION
@@ -452,4 +454,149 @@ def generar_pdf_pedido(pedido_id: int) -> bytes:
 
     doc.build(story)
     buffer.seek(0)
+    return buffer.getvalue()
+
+
+# ---------------------------------------------------------------------------
+# #429: manual de uso en PDF, uno por usuario
+# ---------------------------------------------------------------------------
+
+# Cómo se llama cada usuario en el PDF y en el nombre del archivo
+NOMBRE_ROL_MANUAL = {
+    "RAYPAC": ("RAYPAC", "RAYPAC"),
+    "DML_ST": ("Técnico de DML", "TECNICO"),
+    "DML_REPUESTOS": ("Repuestos de DML", "REPUESTOS"),
+    "ADMIN": ("ADMIN (manual completo)", "ADMIN"),
+}
+
+_ITEM_LISTA = re.compile(r"^(\s*)(-|\d+\.)\s+(.*)$")
+# Ancho útil de la hoja carta con márgenes de 1,5 cm (8,5in - 2 x 1,5cm ≈ 7,32in)
+_ANCHO_MANUAL = 7.3 * inch
+
+
+def _md_inline(texto):
+    """Texto de un renglón del manual a marcado de reportlab: escapa <, > y &,
+    pasa **negrita** a <b> y dibuja la flecha → con la fuente Symbol (Helvetica
+    no la trae y saldría un cuadradito)."""
+    t = xml_escape(texto)
+    t = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", t)
+    return t.replace("→", '<font name="Symbol">→</font>')
+
+
+def _md_tabla(filas, cell_style, head_style):
+    """Una tabla Markdown (| a | b |) a una Table de reportlab. El ancho de
+    cada columna va según lo largo de su texto, con un mínimo para que las
+    columnas cortas no queden apretadas."""
+    celdas = [[c.strip() for c in f.strip().strip("|").split("|")] for f in filas]
+    celdas = [f for f in celdas if not all(re.fullmatch(r":?-{3,}:?", c) for c in f)]  # sin el | --- |
+    n = max(len(f) for f in celdas)
+    celdas = [f + [""] * (n - len(f)) for f in celdas]
+    pesos = [min(max(max(len(f[i]) for f in celdas), 12), 60) for i in range(n)]
+    anchos = [_ANCHO_MANUAL * p / sum(pesos) for p in pesos]
+    datos = [[Paragraph(_md_inline(c), head_style if r == 0 else cell_style) for c in f]
+             for r, f in enumerate(celdas)]
+    tabla = Table(datos, colWidths=anchos, repeatRows=1)
+    tabla.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#1f3a5f')),
+        ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#f2f5f9')]),
+        ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#9aa7b8')),
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('TOPPADDING', (0, 0), (-1, -1), 3),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
+    ]))
+    return tabla
+
+
+def generar_pdf_manual(rol):
+    """El manual de uso de `rol` en PDF, armado en el momento a partir de
+    docs/MANUAL_DE_USO.md (services/manual.py filtra lo que ve cada usuario).
+    Entiende lo que usa el manual: títulos #, ## y ###, párrafos, listas con
+    - y 1. (con un nivel de sangría), tablas y **negrita**."""
+    nombre_rol = NOMBRE_ROL_MANUAL[rol][0]
+    lineas = manual_de(rol).splitlines()
+
+    styles = getSampleStyleSheet()
+    azul = colors.HexColor('#1f3a5f')
+    normal = ParagraphStyle('ManNormal', parent=styles['Normal'], fontSize=10, leading=13.5, spaceAfter=5)
+    h2 = ParagraphStyle('ManH2', parent=styles['Heading2'], fontSize=15, leading=19, textColor=azul,
+                        spaceBefore=12, spaceAfter=6, keepWithNext=1)
+    h3 = ParagraphStyle('ManH3', parent=styles['Heading3'], fontSize=12, leading=15, textColor=azul,
+                        spaceBefore=8, spaceAfter=4, keepWithNext=1)
+    item = ParagraphStyle('ManItem', parent=normal, leftIndent=16, bulletIndent=4, spaceAfter=3)
+    subitem = ParagraphStyle('ManSubItem', parent=item, leftIndent=32, bulletIndent=20)
+    cell = ParagraphStyle('ManCell', parent=styles['Normal'], fontSize=9, leading=11.5)
+    head = ParagraphStyle('ManHead', parent=cell, fontName='Helvetica-Bold', textColor=colors.white)
+    empresa_style = ParagraphStyle('ManEmpresa', parent=styles['Normal'], fontSize=14, leading=17,
+                                   fontName='Helvetica-Bold')
+    titulo_style = ParagraphStyle('ManTitulo', parent=styles['Title'], fontSize=22, leading=26,
+                                  textColor=azul, spaceBefore=10, spaceAfter=2)
+    sub_style = ParagraphStyle('ManSub', parent=styles['Normal'], fontSize=12, leading=15,
+                               alignment=TA_CENTER, textColor=colors.HexColor('#555555'), spaceAfter=10)
+
+    story = [_fila_empresa(empresa_style),
+             Paragraph("MANUAL DE USO", titulo_style),
+             Paragraph(f"Usuario: <b>{xml_escape(nombre_rol)}</b>", sub_style)]
+
+    parrafo = []
+    en_lista = False
+
+    def cerrar_parrafo():
+        if parrafo:
+            story.append(Paragraph(_md_inline(" ".join(parrafo)), normal))
+            parrafo.clear()
+
+    i = 0
+    while i < len(lineas):
+        linea = lineas[i]
+        texto = linea.strip()
+        m = _ITEM_LISTA.match(linea)
+        if en_lista and not m:
+            story.append(Spacer(1, 4))  # aire entre el final de una lista y lo que sigue
+            en_lista = False
+        if not texto:
+            cerrar_parrafo()
+        elif texto.startswith("# "):
+            cerrar_parrafo()  # el título del .md ya va arriba como "MANUAL DE USO"
+        elif texto.startswith("## "):
+            cerrar_parrafo()
+            story.append(CondPageBreak(1.5 * inch))  # que un título no quede solo al pie de la hoja
+            story.append(Paragraph(_md_inline(texto[3:]), h2))
+        elif texto.startswith("### "):
+            cerrar_parrafo()
+            story.append(CondPageBreak(1.0 * inch))
+            story.append(Paragraph(_md_inline(texto[4:]), h3))
+        elif texto.startswith("|"):
+            cerrar_parrafo()
+            filas = []
+            while i < len(lineas) and lineas[i].strip().startswith("|"):
+                filas.append(lineas[i])
+                i += 1
+            story += [_md_tabla(filas, cell, head), Spacer(1, 8)]
+            continue
+        elif m:
+            cerrar_parrafo()
+            en_lista = True
+            sangria, marca, contenido = m.groups()
+            vineta = "•" if marca == "-" else marca
+            if sangria:
+                vineta = "–" if marca == "-" else marca
+            story.append(Paragraph(_md_inline(contenido), subitem if sangria else item, bulletText=vineta))
+        else:
+            parrafo.append(texto)
+        i += 1
+    cerrar_parrafo()
+
+    def pie(canvas, doc):
+        canvas.saveState()
+        canvas.setFont('Helvetica', 8)
+        canvas.setFillColor(colors.HexColor('#777777'))
+        canvas.drawString(1.5 * cm, 1 * cm, f"Manual de uso - {nombre_rol}")
+        canvas.drawRightString(letter[0] - 1.5 * cm, 1 * cm, f"Página {doc.page}")
+        canvas.restoreState()
+
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=letter, topMargin=1.5*cm, bottomMargin=1.7*cm,
+                            leftMargin=1.5*cm, rightMargin=1.5*cm,
+                            title=f"Manual de uso - {nombre_rol}", author="DML Electricidad Industrial")
+    doc.build(story, onFirstPage=pie, onLaterPages=pie)
     return buffer.getvalue()

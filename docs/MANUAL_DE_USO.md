@@ -78,6 +78,7 @@ La tabla de qué puede hacer cada uno en cada sección está en la guía para AD
 <!-- usuarios: ADMIN -->
 - **Accesos rápidos:** en el Inicio están también **Nuevo Ingreso RAYPAC** y **Nuevo Envío de Repuestos**, los mismos que ve RAYPAC.
 <!-- /usuarios -->
+- **Manual de uso:** el botón de arriba a la derecha baja este manual en PDF, con solo lo que hace tu usuario.
 - **Atrás:** el botón arriba a la izquierda vuelve a la pantalla anterior. Si abriste el sistema en una pestaña nueva, va al Inicio.
 - **Mensajes:** después de guardar algo aparece un cartel arriba, verde si salió bien y rojo si hubo un problema. Leelo: dice qué pasó y qué falta.
 

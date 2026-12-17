@@ -1,12 +1,15 @@
 import logging
+from io import BytesIO
 
-from flask import Blueprint, flash, redirect, render_template, request, session, url_for
+from flask import Blueprint, flash, redirect, render_template, request, send_file, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from CODIGO_FUENTE.config import PASSWORD_MIN
 from CODIGO_FUENTE.decorators import get_current_user, log_action, login_required, role_required
 from CODIGO_FUENTE.extensions import get_db
 from CODIGO_FUENTE.services import login_intentos
+from CODIGO_FUENTE.services.manual import ManualMalArmado
+from CODIGO_FUENTE.services.pdf import NOMBRE_ROL_MANUAL, generar_pdf_manual
 
 auth_bp = Blueprint("auth", __name__)
 logger = logging.getLogger(__name__)
@@ -79,6 +82,25 @@ def index():
 
     return render_template("index.html", user=user)
 
+
+
+@auth_bp.route("/manual")
+@login_required
+def manual():
+    """#429: baja el manual de uso en PDF del usuario logueado. El rol sale
+    de la sesión, no de la URL: nadie puede bajar el manual de otro usuario."""
+    user = get_current_user()
+    if not user or user["role"] not in NOMBRE_ROL_MANUAL:
+        flash("No hay un manual para tu usuario.", "error")
+        return redirect(url_for("auth.index"))
+    try:
+        pdf = generar_pdf_manual(user["role"])
+    except ManualMalArmado:
+        logger.exception("El manual de uso tiene una marca de usuarios mal armada")
+        flash("No se pudo armar el manual. Avisale al administrador del sistema.", "error")
+        return redirect(url_for("auth.index"))
+    return send_file(BytesIO(pdf), mimetype="application/pdf", as_attachment=True,
+                     download_name=f"MANUAL_DE_USO_{NOMBRE_ROL_MANUAL[user['role']][1]}.pdf")
 
 
 @auth_bp.route("/mi-contrasena", methods=["GET", "POST"])
