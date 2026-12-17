@@ -122,6 +122,13 @@
       <ul class="navbar-nav ms-auto">
         {% if session.get('user_id') and get_current_user() %}
         {% set current_user = get_current_user() %}
+        {# #429: el manual de uso en PDF, con solo lo que hace este usuario #}
+        <li class="nav-item">
+          <a class="nav-link nav-link-enhanced" href="{{ url_for('auth.manual') }}" title="Bajar el manual de uso en PDF">
+            <i class="bi bi-book-fill"></i>
+            <span class="nav-text">Manual de uso</span>
+          </a>
+        </li>
         {# #170/#258: campanita con lo llegado de RAYPAC sin ver; el contenido lo
            carga el JS del final desde /api/avisos. #342: RAYPAC también la tiene,
            con los pedidos de repuestos que DML le envió. #}
