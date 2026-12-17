@@ -192,7 +192,7 @@ Repuestos maneja el stock del depósito de DML: recibe lo que manda RAYPAC y pre
 - **Ubicación:** el lugar del repuesto en el depósito (por ejemplo, un estante). Se cambia directo en la lista.
 - **+ Nuevo Repuesto** da de alta un código que no existe. **Editar** corrige la cantidad o los datos de uno.
 - Borrar un repuesto lo puede hacer solo ADMIN.
-- Cuando un repuesto queda con poco stock, el sistema manda un mail de alerta a las direcciones que carga ADMIN.
+- Cuando un repuesto baja a 2, a 1 o a 0 unidades, el sistema manda un mail de alerta a las direcciones que carga ADMIN. Sale una sola vez por nivel: si el stock se corrige y queda igual, no se repite.
 - En **Fichas ST** podés consultar las fichas, sin editarlas. Una ficha en **REPARADA** ya está reparada, pero todavía falta filmar el video antes de devolverla a RAYPAC.
 
 ### Recibir un envío de repuestos de RAYPAC
@@ -234,7 +234,7 @@ En **Admin** → **Notificaciones por mail** se elige quién recibe cada aviso. 
 | Máquina lista para retirar (copia) | DML envía una ficha a RAYPAC (el comercial lo recibe siempre) |
 | Recepción de repuestos en DML | DML recibe un envío de repuestos (aviso a RAYPAC) |
 | Pedido de repuestos enviado por DML | DML envía un pedido (aviso a RAYPAC) |
-| Stock bajo | Un repuesto queda con poco stock |
+| Stock bajo | Un repuesto baja a 2, a 1 o a 0 unidades |
 | Backup semanal | Llega el backup automático de cada semana |
 
 Si un aviso no le llega a nadie, lo primero es revisar que su tipo tenga al menos un mail activo en esta pantalla.
