@@ -104,3 +104,8 @@ OPCIONES_ESTADO_PARTE = [
     "BUENO", "OK", "A PROBAR", "ROTO", "CON TORNILLOS FALTANTES", "FALTANTE", "DESGASTADA", "NO APLICA",
 ]
 PARTE_SIN_REVISAR = "POR INSPECCIONAR"
+
+# #431: cada repuesto de la ficha va a una parte (dml_repuestos.parte guarda el
+# nombre de la parte) o a "Otros", que no es ninguna parte y no se muestra en
+# la tabla de partes. Los repuestos de antes del #431 tienen parte NULL.
+REPUESTO_SIN_PARTE = "SIN PARTE"
