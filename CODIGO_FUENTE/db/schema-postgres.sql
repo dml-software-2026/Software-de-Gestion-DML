@@ -327,11 +327,12 @@ CREATE TABLE dml_repuestos (
     estado_repuesto TEXT DEFAULT 'INSPECCIONADO',
     en_stock INTEGER DEFAULT 0,
     en_falta INTEGER DEFAULT 0,
+    parte TEXT,                        -- #431: nombre de la parte, 'SIN PARTE' (Otros) o NULL (de antes del #431)
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (ficha_id) REFERENCES dml_fichas (id) ON DELETE CASCADE
 );
- 
+
 CREATE TABLE repuestos_faltantes (
     id SERIAL PRIMARY KEY,
     ficha_id INTEGER NOT NULL,
