@@ -77,6 +77,9 @@ ENCABEZADOS = {
     "repuestos": "repuestos", "ciclos": "n_ciclos", "facturar": "facturar",
     "entregadas": "entregadas", "factura": "n_factura", "pago ricardo": "pago_tecnico",
     "remito": "remito",
+    # #439: "Máquinas en DML" trae las dos columnas de pago con estos nombres.
+    # Esta carga no las usa; las lee cargar_pagos.py con esta misma función.
+    "pago raypac": "pago_raypac", "pago tecnico": "pago_tecnico",
 }
 
 
