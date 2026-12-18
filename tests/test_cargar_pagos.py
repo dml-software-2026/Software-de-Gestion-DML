@@ -10,6 +10,7 @@ from CODIGO_FUENTE.scripts.cargar_pagos import (
     SIN_DEFINIR,
     armar_pago,
     cambios_a_aplicar,
+    leer_pagos,
     parse_factura,
     parse_pago,
 )
@@ -35,8 +36,8 @@ def test_encabezados_de_pago():
     ("No aplica", (None, None)),
     (None, (None, None)),
     ("   ", (None, None)),
-    ("OK", (None, SIN_DEFINIR)),
-    ("COSTO PRESUPUESTO", (None, SIN_DEFINIR)),
+    ("OK", (None, PAGADO)),               # "OK en Facturar es que está paga" (David)
+    ("COSTO PRESUPUESTO", (None, PAGADO)),
 ])
 def test_parse_factura(valor, esperado):
     assert parse_factura(valor) == esperado
@@ -44,7 +45,7 @@ def test_parse_factura(valor, esperado):
 
 @pytest.mark.parametrize("valor, esperado", [
     ("PAGADO", PAGADO), ("pagado ", PAGADO), ("En Garantía", EN_GARANTIA),
-    ("SIN COSTO", SIN_COSTO), (None, None), ("OK", SIN_DEFINIR),
+    ("SIN COSTO", SIN_COSTO), (None, None), ("OK", PAGADO),
 ])
 def test_parse_pago(valor, esperado):
     assert parse_pago(valor) is esperado or parse_pago(valor) == esperado
@@ -70,10 +71,57 @@ def test_columna_pago_raypac_manda_sobre_la_factura():
     assert datos == {"pago_raypac": EN_GARANTIA, "pago_tecnico": EN_GARANTIA}
 
 
-def test_ok_queda_sin_definir_y_no_se_carga():
-    _, _, datos, avisos = armar_pago({"ficha_n": 880, "serie": "1", "n_factura": "OK", "pago_tecnico": "OK"})
-    assert datos == {}
-    assert len(avisos) == 2 and all("sin definir" in a for a in avisos)
+def test_valor_sin_definir_no_se_carga(monkeypatch):
+    monkeypatch.setattr("CODIGO_FUENTE.scripts.cargar_pagos.VALORES_SIN_DEFINIR", {"a consultar"})
+    _, _, datos, avisos = armar_pago({"ficha_n": 880, "serie": "1", "n_factura": "A CONSULTAR",
+                                      "pago_tecnico": "PAGADO"})
+    assert datos == {"pago_tecnico": PAGADO}
+    assert parse_pago("A CONSULTAR") is SIN_DEFINIR
+    assert len(avisos) == 1 and "sin definir" in avisos[0]
+
+
+def _planilla(path, filas, combinar=()):
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Total"
+    ws.append(["SERVICE DML"])
+    ws.append(["Ficha N°", "Serie", "Repuestos", "N° factura", "Pago Ricardo"])
+    for fila in filas:
+        ws.append(fila)
+    for rango in combinar:
+        ws.merge_cells(rango)
+    wb.save(path)
+    return str(path)
+
+
+def test_celdas_combinadas_llegan_a_todas_las_fichas(tmp_path):
+    """En la planilla real "FACTURA 496" / "PAGADO" abarcan de la 562 a la 569."""
+    path = _planilla(tmp_path / "p.xlsx",
+                     [[561, "S1", "Última máquina de Carlos", None, None],
+                      [562, "S2", None, "FACTURA 496", "PAGADO"], [563, "S3", None, None, None],
+                      [564, "S4", None, None, None]],
+                     combinar=["C3:E3", "D4:D6", "E4:E6"])  # la nota tapa Repuestos -> Pago Ricardo
+    pagos = leer_pagos([path])
+    assert pagos[561][3] == {}  # combinada horizontal (nota): no se toma como factura
+    for n in (562, 563, 564):
+        assert pagos[n][3] == {"numero_factura": "496", "pago_raypac": PAGADO, "pago_tecnico": PAGADO}
+
+
+def test_segunda_planilla_pisa_solo_lo_que_trae(tmp_path):
+    reparacion = _planilla(tmp_path / "r.xlsx", [[886, "S6", None, "OK", "OK"], [887, "S7", None, "OK", "OK"]])
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.append(["N° Ficha", "N° serie", "N° Factura", "Pago Raypac", "Pago técnico"])
+    ws.append([886, "S6", "No aplica", "En Garantía", "En Garantía"])
+    ws.append([887, "S7", None, None, None])
+    ws.append(["A ASIGNAR", "S8", None, None, None])
+    wb.save(tmp_path / "m.xlsx")
+    pagos = leer_pagos([reparacion, str(tmp_path / "m.xlsx")])
+    assert pagos[886][3] == {"pago_raypac": EN_GARANTIA, "pago_tecnico": EN_GARANTIA}
+    assert pagos[887][3] == {"pago_raypac": PAGADO, "pago_tecnico": PAGADO}
+    assert set(pagos) == {886, 887}
 
 
 def test_ficha_sin_numero_se_ignora():

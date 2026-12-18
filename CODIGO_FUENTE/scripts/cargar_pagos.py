@@ -20,8 +20,13 @@ De dónde sale cada valor (criterio de David, 2026-12-18):
   Si la planilla sí trae la columna "Pago Raypac", se usa esa.
 - PAGO TECNICO: columna "Pago Ricardo" (o "Pago técnico").
 - N° FACTURA: solo el número ("FACTURA 817" -> "817").
-Los valores que todavía no tienen criterio (VALORES_SIN_DEFINIR) no se
-cargan: quedan listados en el reporte.
+- "OK" (875-887) y "COSTO PRESUPUESTO" (681) -> PAGADO: "si tiene OK en
+  Facturar es porque está paga; la factura la busca él a mano" (David).
+- N° factura y Pago Ricardo son celdas combinadas que abarcan varias fichas:
+  se leen con expandir_combinadas para que el valor llegue a todas.
+Un valor que no está en VALORES_PAGO frena la carga (mejor que adivinar):
+agregarlo ahí. VALORES_SIN_DEFINIR sirve para dejar uno sin cargar,
+listado en el reporte, mientras se consulta.
 
 Cuidados, para poder correrlo en prod:
 - Solo actualiza fichas que ya existen y cuyo N° de serie coincide con el
@@ -66,10 +71,11 @@ VALORES_PAGO = {
     "en garantia": EN_GARANTIA,
     "no": DEBE,
     "----": DEBE,
+    "ok": PAGADO,
+    "costo presupuesto": PAGADO,
 }
-# Preguntado a David el 2026-12-18, sin respuesta todavía. Mientras tanto no
-# se cargan (la ficha queda como está) y salen en el reporte.
-VALORES_SIN_DEFINIR = {"ok", "costo presupuesto"}
+# Valores en consulta con el cliente: no se cargan y salen en el reporte.
+VALORES_SIN_DEFINIR = set()
 # En la columna N° factura, textos que no son un número ni un pago
 FACTURA_VACIA = {"no aplica"}
 
@@ -97,7 +103,7 @@ def parse_factura(valor):
     """Columna N° factura -> (numero_factura, pago_raypac deducido).
 
     'FACTURA 817' -> ('817', PAGADO); 'SIN CARGO' -> (None, SIN COSTO);
-    vacía -> (None, None); 'OK' -> (None, SIN_DEFINIR).
+    vacía -> (None, None); 'OK' -> (None, PAGADO).
     """
     texto = _texto(valor)
     if texto is None or _normalizar(texto) in FACTURA_VACIA:
@@ -150,16 +156,24 @@ def armar_pago(fila):
 
 
 def leer_pagos(paths):
-    """Lee las planillas en orden; para cada ficha manda la última que la trae.
+    """Lee las planillas en orden. Si una ficha está en más de una, la
+    última pisa solo los campos que trae completos (en "Máquinas en DML" la
+    887 tiene las columnas de pago vacías: queda lo de la otra planilla).
     Devuelve {ficha_n: (fila_planilla, archivo, serie, datos, avisos)}."""
     pagos = {}
     for path in paths:
-        for fila in leer_planilla(path):
+        for fila in leer_planilla(path, expandir_combinadas=True):
             ficha_n, serie, datos, avisos = armar_pago(fila)
             if ficha_n is None:
                 continue
-            if ficha_n in pagos and Path(path).name == pagos[ficha_n][1]:
-                avisos = avisos + ["N° de ficha repetido en la planilla: manda la última fila"]
+            if ficha_n in pagos:
+                _, archivo_ant, serie_ant, datos_ant, avisos_ant = pagos[ficha_n]
+                if Path(path).name == archivo_ant:
+                    avisos = avisos + ["N° de ficha repetido en la planilla: manda la última fila"]
+                # Los avisos de un campo que ahora sí tiene valor ya no corren
+                avisos = [a for a in avisos_ant if a.split(":")[0] not in datos] + avisos
+                datos = {**datos_ant, **datos}
+                serie = serie or serie_ant
             pagos[ficha_n] = (fila["_fila"], Path(path).name, serie, datos, avisos)
     return pagos
 
