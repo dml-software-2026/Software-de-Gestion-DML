@@ -124,6 +124,16 @@ def test_segunda_planilla_pisa_solo_lo_que_trae(tmp_path):
     assert set(pagos) == {886, 887}
 
 
+def test_sin_cargo_en_facturar_manda_sobre_la_factura_del_lote():
+    """568: Facturar 'SIN CARGO' dentro del bloque de FACTURA 496."""
+    _, _, datos, _ = armar_pago({"ficha_n": 568, "serie": "1", "facturar": "SIN CARGO",
+                                 "n_factura": "FACTURA 496", "pago_tecnico": "PAGADO"})
+    assert datos == {"pago_raypac": SIN_COSTO, "pago_tecnico": PAGADO}
+    _, _, datos, _ = armar_pago({"ficha_n": 569, "serie": "1", "facturar": "OK + 2 HORAS ADICIONAL",
+                                 "n_factura": "FACTURA 496", "pago_tecnico": "PAGADO"})
+    assert datos == {"numero_factura": "496", "pago_raypac": PAGADO, "pago_tecnico": PAGADO}
+
+
 def test_ficha_sin_numero_se_ignora():
     assert armar_pago({"ficha_n": "A ASIGNAR", "serie": "1"})[0] is None
 

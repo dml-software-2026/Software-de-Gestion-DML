@@ -20,6 +20,8 @@ De dónde sale cada valor (criterio de David, 2026-12-18):
   Si la planilla sí trae la columna "Pago Raypac", se usa esa.
 - PAGO TECNICO: columna "Pago Ricardo" (o "Pago técnico").
 - N° FACTURA: solo el número ("FACTURA 817" -> "817").
+- "SIN CARGO" (o SIN COSTO) en Facturar -> Pago RAYPAC SIN COSTO y sin
+  N° factura, aunque la fila esté dentro del bloque de una factura.
 - "OK" (875-887) y "COSTO PRESUPUESTO" (681) -> PAGADO: "si tiene OK en
   Facturar es porque está paga; la factura la busca él a mano" (David).
 - N° factura y Pago Ricardo son celdas combinadas que abarcan varias fichas:
@@ -125,6 +127,15 @@ def _serie(valor):
     return texto.upper()
 
 
+def es_sin_cargo(valor):
+    """Columna Facturar: 'SIN CARGO', 'OK SIN CARGO', 'SIN COSTO...', 'SC'."""
+    texto = _texto(valor)
+    if texto is None:
+        return False
+    norm = _normalizar(texto)
+    return "sin cargo" in norm or "sin costo" in norm or norm in ("sc", "s/cargo")
+
+
 def armar_pago(fila):
     """Fila de planilla -> (ficha_n, serie, {campo: valor}, [avisos]).
 
@@ -138,6 +149,11 @@ def armar_pago(fila):
 
     datos = {}
     numero, raypac = parse_factura(fila.get("n_factura"))
+    if es_sin_cargo(fila.get("facturar")):
+        # 568, 812, 817: "SIN CARGO" en Facturar pero dentro del bloque
+        # combinado de una factura del lote. La factura no las cobró (Ivo,
+        # 2026-12-18): SIN COSTO y sin N° factura. Pago Ricardo, como diga.
+        numero, raypac = None, SIN_COSTO
     if numero:
         datos["numero_factura"] = numero
     if "pago_raypac" in fila and fila.get("pago_raypac") is not None:
