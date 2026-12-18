@@ -129,3 +129,18 @@ def test_pago_de_una_ficha_que_no_existe(client):
     loguear_como(client, "ADMIN")
     r = client.post("/dml/999999999/pago", data={"campo": "pago_raypac", "valor": "PAGADO"})
     assert r.status_code == 404
+
+
+@necesita_db
+@pytest.mark.parametrize("valor, clase", [("SIN COSTO", "pago-sin-costo"), ("EN GARANTÍA", "pago-garantia")])
+def test_opciones_sin_costo_y_garantia(client, ficha, valor, clase):
+    """#439: David sumó SIN COSTO y EN GARANTÍA a los dos desplegables. La
+    respuesta trae la clase CSS para que el desplegable cambie de color."""
+    loguear_como(client, "DML_ST")
+    for campo in ("pago_raypac", "pago_tecnico"):
+        r = client.post(f"/dml/{ficha}/pago", data={"campo": campo, "valor": valor})
+        assert r.status_code == 200 and r.get_json() == {"ok": True, "valor": valor, "clase": clase}
+    assert pago(ficha)["pago_raypac"] == valor and pago(ficha)["pago_tecnico"] == valor
+
+    html = client.get("/dml/entregadas").get_data(as_text=True)
+    assert f'<option value="{valor}"' in html and f'pago-campo {clase}' in html
