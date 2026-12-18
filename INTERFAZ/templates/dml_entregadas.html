@@ -83,7 +83,7 @@
                     </td>
                     {% for campo in ['pago_raypac', 'pago_tecnico'] %}
                     <td>
-                        <div class="pago-campo pago-{{ ficha[campo]|lower }}">
+                        <div class="pago-campo {{ PAGO_CLASES.get(ficha[campo], '') }}">
                             <select class="form-select form-select-sm js-select-enhance js-pago"
                                     data-url="{{ url_for('dml.dml_pago', id=ficha.id) }}" data-campo="{{ campo }}"
                                     aria-label="{{ 'Pago RAYPAC' if campo == 'pago_raypac' else 'Pago técnico' }} de la ficha {{ ficha.numero_ficha|nficha }}">
@@ -235,8 +235,8 @@ document.addEventListener('DOMContentLoaded', function () {
                     guardado = data.valor;
                     if (campo.tagName === 'INPUT') campo.value = data.valor;
                     if (campo.tagName === 'SELECT') {
-                        caja.classList.remove('pago-debe', 'pago-pagado');
-                        caja.classList.add('pago-' + data.valor.toLowerCase());
+                        caja.classList.remove(...{{ PAGO_CLASES.values()|list|tojson }});
+                        if (data.clase) caja.classList.add(data.clase);
                     }
                     const aviso = caja.querySelector('.pago-aviso');
                     if (aviso) aviso.remove();
