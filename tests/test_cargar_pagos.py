@@ -32,7 +32,7 @@ def test_encabezados_de_pago():
     ("SC", (None, SIN_COSTO)),
     ("SIN COSTO DE MANO DE OBRA", (None, SIN_COSTO)),
     ("NO", (None, DEBE)),
-    ("----", (None, DEBE)),
+    ("----", (None, SIN_COSTO)),
     ("No aplica", (None, None)),
     (None, (None, None)),
     ("   ", (None, None)),
@@ -150,3 +150,10 @@ def test_lo_que_ya_esta_igual_no_cambia():
     actual = {"numero_factura": None, "pago_raypac": PAGADO, "pago_tecnico": DEBE}
     assert cambios_a_aplicar(actual, {"pago_raypac": PAGADO}) == ({}, [])
     assert cambios_a_aplicar(actual, {"numero_factura": "5"}) == ({"numero_factura": "5"}, [])
+
+
+def test_588_guiones_es_sin_costo_en_los_dos_pagos():
+    """588 (RAYPAC): Facturar 'SIN CARGO', N° factura y Pago Ricardo '----'."""
+    _, _, datos, _ = armar_pago({"ficha_n": 588, "serie": "1", "facturar": "SIN CARGO",
+                                 "n_factura": "----", "pago_tecnico": "----"})
+    assert datos == {"pago_raypac": SIN_COSTO, "pago_tecnico": SIN_COSTO}

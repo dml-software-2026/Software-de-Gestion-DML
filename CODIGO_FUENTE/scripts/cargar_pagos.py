@@ -72,7 +72,7 @@ VALORES_PAGO = {
     "sin costo de mano de obra": SIN_COSTO,
     "en garantia": EN_GARANTIA,
     "no": DEBE,
-    "----": DEBE,
+    "----": SIN_COSTO,   # "no corresponde" (588, máquina de RAYPAC sin cargo)
     "ok": PAGADO,
     "costo presupuesto": PAGADO,
 }
