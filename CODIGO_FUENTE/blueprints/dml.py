@@ -59,7 +59,16 @@ ESTADOS_EDITABLES = [
 ]
 
 # #372: seguimiento del pago, se edita directo en /dml/entregadas.
-PAGO_OPCIONES = ("DEBE", "PAGADO")
+# #439: David sumó SIN COSTO y EN GARANTÍA. Cada opción lleva la clase CSS
+# que le da color al desplegable (el valor tiene espacios y tildes, no sirve
+# de clase tal cual).
+PAGO_CLASES = {
+    "DEBE": "pago-debe",
+    "PAGADO": "pago-pagado",
+    "SIN COSTO": "pago-sin-costo",
+    "EN GARANTÍA": "pago-garantia",
+}
+PAGO_OPCIONES = tuple(PAGO_CLASES)
 ROLES_EDITAN_PAGO = ("ADMIN", "DML_ST")
 NUMERO_FACTURA_MAX = 50
 
@@ -168,7 +177,7 @@ def dml_entregadas():
     """).fetchall()
 
     return render_template("dml_entregadas.html", fichas=fichas, user_role=user['role'],
-                           PAGO_OPCIONES=PAGO_OPCIONES,
+                           PAGO_OPCIONES=PAGO_OPCIONES, PAGO_CLASES=PAGO_CLASES,
                            edita_pago=user['role'] in ROLES_EDITAN_PAGO)
 
 
@@ -189,7 +198,7 @@ def dml_pago(id):
 
     if campo in ("pago_raypac", "pago_tecnico"):
         if valor not in PAGO_OPCIONES:
-            return jsonify(ok=False, error="El pago tiene que ser PAGADO o DEBE."), 400
+            return jsonify(ok=False, error="El pago tiene que ser " + ", ".join(PAGO_OPCIONES) + "."), 400
     elif campo == "numero_factura":
         if len(valor) > NUMERO_FACTURA_MAX:
             return jsonify(ok=False, error=f"El N° de factura no puede tener más de {NUMERO_FACTURA_MAX} caracteres."), 400
@@ -205,7 +214,7 @@ def dml_pago(id):
                (valor or None, id))
     db.commit()
     log_action(user['id'], "UPDATE", "dml_fichas", id, anterior[campo], f"{campo}: {valor or '(vacío)'}")
-    return jsonify(ok=True, valor=valor)
+    return jsonify(ok=True, valor=valor, clase=PAGO_CLASES.get(valor, ""))
 
 
 @dml_bp.route("/new/<int:raypac_id>", methods=["GET", "POST"])

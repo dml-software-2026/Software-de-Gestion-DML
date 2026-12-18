@@ -401,7 +401,7 @@ a:focus-visible > .home-card i {
 }
 
 /* #372: seguimiento del pago en /dml/entregadas. El desplegable se pinta
-   según el valor (DEBE rojo, PAGADO verde) y el borde avisa si se guardó. */
+   según el valor (DEBE rojo, PAGADO verde; #439: SIN COSTO gris, EN GARANTÍA celeste) y el borde avisa si se guardó. */
 .pago-campo {
     min-width: 7rem;
 }
@@ -415,6 +415,20 @@ a:focus-visible > .home-card i {
     background-color: var(--bs-success-bg-subtle);
     color: var(--bs-success-text-emphasis);
     border-color: var(--bs-success-border-subtle);
+    font-weight: 600;
+}
+/* #439: SIN COSTO y EN GARANTÍA no se deben, pero tampoco son un cobro:
+   gris y celeste para que no se confundan con PAGADO. */
+.pago-sin-costo .dml-select-toggle {
+    background-color: var(--bs-secondary-bg-subtle);
+    color: var(--bs-secondary-text-emphasis);
+    border-color: var(--bs-secondary-border-subtle);
+    font-weight: 600;
+}
+.pago-garantia .dml-select-toggle {
+    background-color: var(--bs-info-bg-subtle);
+    color: var(--bs-info-text-emphasis);
+    border-color: var(--bs-info-border-subtle);
     font-weight: 600;
 }
 .pago-guardando .form-control,
