@@ -159,26 +159,60 @@ def dml_list(readonly=False):
 def dml_entregadas():
     user = get_current_user()
     db = get_db()
-    fichas = db.execute("""
+    edita_pago = user['role'] in ROLES_EDITAN_PAGO
+
+    # #442: buscador, orden por fecha y filtro por estado de pago
+    buscar = request.args.get("buscar", "").strip()
+    orden = "antiguas" if request.args.get("orden") == "antiguas" else "recientes"
+    # Las casillas de pago: sin el formulario enviado (primera entrada) van
+    # todas marcadas. Con el formulario enviado ("filtrar"), vale lo marcado,
+    # aunque no quede ninguna (lista vacía = no se muestra nada).
+    filtrado = "filtrar" in request.args
+    filtro_pago = {}
+    for campo in ("pago_raypac", "pago_tecnico"):
+        elegidos = [v for v in request.args.getlist(campo) if v in PAGO_OPCIONES] if filtrado else list(PAGO_OPCIONES)
+        filtro_pago[campo] = elegidos
+
+    query = """
         SELECT f.*, r.cliente, r.numero_serie, r.contacto_cliente, r.email_cliente
         FROM dml_fichas f
         LEFT JOIN raypac_entries r ON f.raypac_id = r.id
-        WHERE f.estado_reparacion LIKE '%ENTREGAD%' OR f.is_closed = TRUE
-           OR f.enviada_raypac_at IS NOT NULL  -- #333: enviadas, esperando el OK de RAYPAC
-        -- #373: arriba las que esperan el OK de RAYPAC; después, la última
-        -- enviada primero. enviada_raypac_at tiene hora (desempata las del
-        -- mismo día); las históricas no lo tienen y usan su fecha de salida.
-        -- NULLS LAST: en Postgres DESC pone los NULL primero, y las fichas sin
-        -- fecha tapaban a las nuevas.
+        WHERE (f.estado_reparacion LIKE '%%ENTREGAD%%' OR f.is_closed = TRUE
+               OR f.enviada_raypac_at IS NOT NULL)  -- #333: enviadas, esperando el OK de RAYPAC
+    """
+    params = []
+    if buscar:
+        query += """ AND (CAST(f.numero_ficha AS TEXT) LIKE %s
+                       OR r.cliente ILIKE %s
+                       OR r.numero_serie ILIKE %s)"""
+        comodin = f"%{buscar}%"
+        params.extend([comodin, comodin, comodin])
+    # El pago es solo de DML (#372): RAYPAC no lo ve ni puede filtrar por él
+    if edita_pago:
+        for campo, elegidos in filtro_pago.items():
+            if len(elegidos) < len(PAGO_OPCIONES):
+                # campo sale de la tupla fija de arriba, no del usuario
+                query += f" AND f.{campo} = ANY(%s)"
+                params.append(elegidos)
+
+    # #373: arriba las que esperan el OK de RAYPAC; después, por fecha.
+    # enviada_raypac_at tiene hora (desempata las del mismo día); las
+    # históricas no lo tienen y usan su fecha de salida. NULLS LAST: en
+    # Postgres DESC pone los NULL primero, y las fichas sin fecha tapaban a
+    # las nuevas. #442: "antiguas" invierte el orden (las sin fecha, al final).
+    sentido = "ASC" if orden == "antiguas" else "DESC"
+    query += f"""
         ORDER BY f.is_closed ASC,
                  COALESCE(f.enviada_raypac_at, f.fecha_egreso::timestamp,
-                          f.fecha_entrega_cliente::timestamp, f.closed_at::timestamp) DESC NULLS LAST,
-                 f.numero_ficha DESC
-    """).fetchall()
+                          f.fecha_entrega_cliente::timestamp, f.closed_at::timestamp) {sentido} NULLS LAST,
+                 f.numero_ficha {sentido}
+    """
+    fichas = db.execute(query, params).fetchall()
 
     return render_template("dml_entregadas.html", fichas=fichas, user_role=user['role'],
                            PAGO_OPCIONES=PAGO_OPCIONES, PAGO_CLASES=PAGO_CLASES,
-                           edita_pago=user['role'] in ROLES_EDITAN_PAGO)
+                           edita_pago=edita_pago, buscar=buscar, orden=orden,
+                           filtro_pago=filtro_pago, filtrado=filtrado)
 
 
 @dml_bp.route("/<int:id>/pago", methods=["POST"])
