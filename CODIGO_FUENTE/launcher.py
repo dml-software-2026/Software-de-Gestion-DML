@@ -241,14 +241,15 @@ class DMLLauncher:
     
     def on_manual_click(self):
         """Click en botón Ver Manual"""
-        manual_path = SCRIPT_DIR / "DOCUMENTACION_SISTEMA" / "MANUAL_USUARIO_COMPLETO.md"
+        # #428: el manual vigente (el viejo de DOCUMENTACION_SISTEMA/ ya no existe)
+        manual_path = SCRIPT_DIR / "docs" / "MANUAL_DE_USO.md"
         if manual_path.exists():
             os.startfile(str(manual_path))
         else:
             messagebox.showwarning(
                 "Archivo No Encontrado",
                 "No se encontró el manual de usuario.\n\n"
-                "Busca el archivo: MANUAL_USUARIO_COMPLETO.md"
+                "Busca el archivo: docs/MANUAL_DE_USO.md"
             )
     
     def on_close_click(self):

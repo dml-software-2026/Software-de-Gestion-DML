@@ -77,6 +77,9 @@ ENCABEZADOS = {
     "repuestos": "repuestos", "ciclos": "n_ciclos", "facturar": "facturar",
     "entregadas": "entregadas", "factura": "n_factura", "pago ricardo": "pago_tecnico",
     "remito": "remito",
+    # #439: "Máquinas en DML" trae las dos columnas de pago con estos nombres.
+    # Esta carga no las usa; las lee cargar_pagos.py con esta misma función.
+    "pago raypac": "pago_raypac", "pago tecnico": "pago_tecnico",
 }
 
 
@@ -99,14 +102,32 @@ def _clave_columna(encabezado):
     return None
 
 
-def _leer_filas_crudas(path):
-    """Todas las filas de la planilla como listas de valores."""
+def _leer_filas_crudas(path, expandir_combinadas=False):
+    """Todas las filas de la planilla como listas de valores.
+
+    expandir_combinadas (#439): en la planilla, "N° factura" y "Pago Ricardo"
+    son celdas combinadas que abarcan varias fichas ("FACTURA 496" para la
+    562-569); Excel guarda el valor solo en la primera fila del bloque. Con
+    esto se copia a todas. Solo los bloques verticales (una misma columna):
+    los horizontales son títulos o notas ("Última máquina de Carlos") que no
+    corresponden a ninguna columna.
+    """
     if str(path).lower().endswith((".xlsx", ".xlsm")):
         from openpyxl import load_workbook
 
-        wb = load_workbook(path, data_only=True, read_only=True)
+        # read_only no conoce las celdas combinadas
+        wb = load_workbook(path, data_only=True, read_only=not expandir_combinadas)
         ws = wb["Total"] if "Total" in wb.sheetnames else wb.worksheets[0]
-        return [list(f) for f in ws.iter_rows(values_only=True)]
+        filas = [list(f) for f in ws.iter_rows(values_only=True)]
+        if expandir_combinadas:
+            for rango in ws.merged_cells.ranges:
+                if rango.min_col != rango.max_col:
+                    continue
+                col = rango.min_col - 1
+                valor = filas[rango.min_row - 1][col]
+                for n in range(rango.min_row, rango.max_row + 1):
+                    filas[n - 1][col] = valor
+        return filas
     for encoding in ("utf-8-sig", "cp1252"):
         try:
             with open(path, newline="", encoding=encoding) as f:
@@ -116,9 +137,9 @@ def _leer_filas_crudas(path):
     raise ValueError(f"No se pudo leer '{path}'")
 
 
-def leer_planilla(path):
+def leer_planilla(path, expandir_combinadas=False):
     """Devuelve una lista de dicts (una por ficha) con claves internas."""
-    crudas = _leer_filas_crudas(path)
+    crudas = _leer_filas_crudas(path, expandir_combinadas)
     # La fila de encabezados es la primera que tiene "Ficha" (en el .xlsx
     # del cliente es la 2da: la 1ra es el título).
     fila_enc = next(i for i, fila in enumerate(crudas)

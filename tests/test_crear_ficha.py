@@ -472,3 +472,86 @@ def test_fichas_viejas_no_reciben_partes_nuevas(client, ingreso_con_ticket, camb
         actualizar_fichas_abiertas(db)
         db.commit()
     assert len(_partes(ficha_id)) == antes
+
+
+# --- #430: "Estado de ticket" y "Estado actual" de cada parte ---------------
+
+def _partes_con_ticket(ficha_id):
+    with app.app_context():
+        return {p['nombre_parte']: p for p in get_db().execute(
+            "SELECT id, nombre_parte, estado, estado_ticket FROM dml_partes WHERE ficha_id = %s",
+            (ficha_id,)).fetchall()}
+
+
+@necesita_db
+def test_estado_de_ticket_sale_del_ticket_y_no_cambia_al_editar(client, ingreso_con_ticket):
+    raypac_id, _ = ingreso_con_ticket
+    client.post(f"/dml/new/{raypac_id}")
+    ficha_id = _fichas(raypac_id)[0]['id']
+    partes = _partes_con_ticket(ficha_id)
+    assert partes['CARCAZA NARANJA']['estado_ticket'] == 'ROTO'
+    assert partes['BASE NEGRA']['estado_ticket'] == 'POR INSPECCIONAR'
+    assert partes['OTROS']['estado_ticket'] == 'Le falta la tapa'
+
+    # El técnico cambia el estado actual: el de ticket queda igual
+    _guardar(client, ficha_id, **{f"parte_{partes['CARCAZA NARANJA']['id']}": "OK",
+                                  f"parte_{partes['BASE NEGRA']['id']}": "FALTANTE",
+                                  f"parte_{partes['OTROS']['id']}": "Tapa nueva puesta"})
+    partes = _partes_con_ticket(ficha_id)
+    assert (partes['CARCAZA NARANJA']['estado'], partes['CARCAZA NARANJA']['estado_ticket']) == ('OK', 'ROTO')
+    assert (partes['BASE NEGRA']['estado'], partes['BASE NEGRA']['estado_ticket']) == ('FALTANTE', 'POR INSPECCIONAR')
+    assert (partes['OTROS']['estado'], partes['OTROS']['estado_ticket']) == ('Tapa nueva puesta', 'Le falta la tapa')
+
+    # La vista, la edición y el PDF muestran las dos columnas
+    for url in (f"/dml/{ficha_id}", f"/dml/{ficha_id}/edit"):
+        html = client.get(url).get_data(as_text=True)
+        assert "Estado de ticket" in html and "Estado actual" in html
+        assert "Le falta la tapa" in html and "Tapa nueva puesta" in html
+    texto = _texto_pdf(client.get(f"/dml/{ficha_id}/pdf").data)
+    assert "(Estado de ticket)" in texto and "(Estado actual)" in texto
+    assert "(Le falta la tapa)" in texto and "(Tapa nueva puesta)" in texto
+
+
+@necesita_db
+def test_fichas_existentes_toman_el_estado_de_ticket_de_su_ticket(client, ingreso_con_ticket):
+    from CODIGO_FUENTE.services.partes import completar_estado_ticket
+    raypac_id, ticket_id = ingreso_con_ticket
+    client.post(f"/dml/new/{raypac_id}")
+    ficha_id = _fichas(raypac_id)[0]['id']
+    with app.app_context():  # se la deja como una ficha de antes del #430, editada por el técnico
+        db = get_db()
+        db.execute("UPDATE dml_partes SET estado_ticket = NULL WHERE ficha_id = %s", (ficha_id,))
+        db.execute("UPDATE dml_partes SET estado = 'OK' WHERE ficha_id = %s AND nombre_parte = 'CARCAZA NARANJA'",
+                   (ficha_id,))
+        # una parte con el nombre de antes del #409 también encuentra su columna del ticket
+        db.execute("UPDATE dml_partes SET nombre_parte = 'CUBRE FEEDWHEEL' WHERE ficha_id = %s "
+                   "AND nombre_parte = 'TAPA RUEDA ARRASTRE'", (ficha_id,))
+        db.execute("UPDATE tickets SET cubre_feedwheel = 'DESGASTADA' WHERE id = %s", (ticket_id,))
+        db.commit()
+        completar_estado_ticket(db)
+        completar_estado_ticket(db)  # se puede repetir
+        db.commit()
+    partes = _partes_con_ticket(ficha_id)
+    assert (partes['CARCAZA NARANJA']['estado'], partes['CARCAZA NARANJA']['estado_ticket']) == ('OK', 'ROTO')
+    assert partes['CUBRE FEEDWHEEL']['estado_ticket'] == 'DESGASTADA'
+    assert partes['BASE NEGRA']['estado_ticket'] == 'POR INSPECCIONAR'
+    assert partes['OTROS']['estado_ticket'] == 'Le falta la tapa'
+
+
+@necesita_db
+def test_ficha_sin_ticket_muestra_las_dos_columnas(client, ingreso_con_ticket):
+    from CODIGO_FUENTE.services.partes import completar_estado_ticket
+    raypac_id, _ = ingreso_con_ticket
+    client.post(f"/dml/new/{raypac_id}")
+    ficha_id = _fichas(raypac_id)[0]['id']
+    with app.app_context():  # como una de la carga histórica: sin estado de ticket
+        db = get_db()
+        db.execute("UPDATE dml_partes SET estado_ticket = NULL WHERE ficha_id = %s", (ficha_id,))
+        db.execute("UPDATE dml_fichas SET ticket_id = NULL WHERE id = %s", (ficha_id,))
+        db.commit()
+        completar_estado_ticket(db)
+        db.commit()
+    assert all(p['estado_ticket'] is None for p in _partes_con_ticket(ficha_id).values())
+    assert client.get(f"/dml/{ficha_id}").status_code == 200
+    assert client.get(f"/dml/{ficha_id}/edit").status_code == 200
+    assert client.get(f"/dml/{ficha_id}/pdf").status_code == 200

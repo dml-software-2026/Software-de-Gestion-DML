@@ -16,9 +16,57 @@
         </div>
     </div>
 
+    {# #442: buscador, orden por fecha y filtro por estado de pago (mismo
+       estilo que el de Fichas ST). "filtrar" avisa que el formulario se
+       envió: así se distingue "primera entrada" (todas las casillas
+       marcadas) de "desmarcó todas". #}
+    <div class="card mb-4 p-3">
+        <form method="GET" class="row g-3 align-items-end">
+            <input type="hidden" name="filtrar" value="1">
+            <div class="col-md-6">
+                <label for="buscar" class="form-label">Buscar por Ficha, Cliente o Serie:</label>
+                <input type="text" class="form-control" name="buscar" id="buscar"
+                       value="{{ buscar }}" placeholder="Ej: 562, CONARCO, 24042521">
+            </div>
+            <div class="col-md-4">
+                <label for="orden" class="form-label">Orden por fecha:</label>
+                <select class="form-control js-select-enhance" name="orden" id="orden">
+                    <option value="recientes" {{ 'selected' if orden == 'recientes' }}>Más recientes primero</option>
+                    <option value="antiguas" {{ 'selected' if orden == 'antiguas' }}>Más antiguas primero</option>
+                </select>
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-primary w-100">🔍 Buscar</button>
+            </div>
+            {% if edita_pago %}
+            {% for campo, titulo in [('pago_raypac', 'Pago RAYPAC'), ('pago_tecnico', 'Pago Técnico')] %}
+            <div class="col-md-6">
+                <span class="form-label d-block">{{ titulo }}:</span>
+                <div class="d-flex flex-wrap gap-2">
+                    {% for opcion in PAGO_OPCIONES %}
+                    <input type="checkbox" class="btn-check" name="{{ campo }}" value="{{ opcion }}"
+                           id="f-{{ campo }}-{{ loop.index }}" autocomplete="off"
+                           {{ 'checked' if opcion in filtro_pago[campo] }}>
+                    <label class="btn btn-sm btn-outline-secondary filtro-pago {{ PAGO_CLASES[opcion] }}"
+                           for="f-{{ campo }}-{{ loop.index }}">{{ opcion }}</label>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endfor %}
+            {% endif %}
+            {% if filtrado %}
+            <div class="col-12">
+                <span class="text-muted small">{{ fichas|length }} ficha{{ 's' if fichas|length != 1 }}</span>
+                <a href="{{ url_for('dml.dml_entregadas') }}" class="small ms-2">Quitar filtros</a>
+            </div>
+            {% endif %}
+        </form>
+    </div>
+
     {% if fichas|length == 0 %}
     <div class="alert alert-info">
-        <i class="bi bi-info-circle"></i> No hay fichas entregadas registradas aún.
+        <i class="bi bi-info-circle"></i>
+        {% if filtrado %}Ninguna ficha coincide con los filtros.{% else %}No hay fichas entregadas registradas aún.{% endif %}
     </div>
     {% else %}
     <div class="table-responsive">
@@ -83,7 +131,7 @@
                     </td>
                     {% for campo in ['pago_raypac', 'pago_tecnico'] %}
                     <td>
-                        <div class="pago-campo pago-{{ ficha[campo]|lower }}">
+                        <div class="pago-campo {{ PAGO_CLASES.get(ficha[campo], '') }}">
                             <select class="form-select form-select-sm js-select-enhance js-pago"
                                     data-url="{{ url_for('dml.dml_pago', id=ficha.id) }}" data-campo="{{ campo }}"
                                     aria-label="{{ 'Pago RAYPAC' if campo == 'pago_raypac' else 'Pago técnico' }} de la ficha {{ ficha.numero_ficha|nficha }}">
@@ -235,8 +283,8 @@ document.addEventListener('DOMContentLoaded', function () {
                     guardado = data.valor;
                     if (campo.tagName === 'INPUT') campo.value = data.valor;
                     if (campo.tagName === 'SELECT') {
-                        caja.classList.remove('pago-debe', 'pago-pagado');
-                        caja.classList.add('pago-' + data.valor.toLowerCase());
+                        caja.classList.remove(...{{ PAGO_CLASES.values()|list|tojson }});
+                        if (data.clase) caja.classList.add(data.clase);
                     }
                     const aviso = caja.querySelector('.pago-aviso');
                     if (aviso) aviso.remove();

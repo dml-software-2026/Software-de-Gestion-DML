@@ -3,7 +3,7 @@ from datetime import datetime
 from CODIGO_FUENTE.extensions import get_db
 from CODIGO_FUENTE.services.mail import get_destinatarios, send_mail
 
-NIVELES_CON_MAIL = ("NARANJA", "ROJO")
+NIVELES_CON_MAIL = ("AMARILLO", "NARANJA", "ROJO")  # #426: también avisa con 2
 
 
 def nivel_de_cantidad(qty):

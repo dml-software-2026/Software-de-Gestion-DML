@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_partes_macros.html" import badge_estado_parte, boton_repuestos_parte, mini_tabla_repuestos %}
 
 {% block title %}Editar Ficha DML {{ ('#' ~ (ficha.numero_ficha|nficha)) if ficha.numero_ficha is not none else ficha.numero_ticket }}{% endblock %}
 
@@ -105,34 +106,71 @@
                 <!-- SECCIÓN 3: ESTADO DEL EQUIPO (PARTES) -->
                 <div class="bg-primary text-white fw-bold p-2 rounded mb-3">ESTADO DEL EQUIPO</div>
 
-                <div class="row mb-4">
-                    {# #409: el campo va por id de la parte (no por posición), así el orden
-                       en pantalla (el de la ficha modelo) no tiene que coincidir con el de la
-                       base. Opciones desde OPCIONES_ESTADO_PARTE; "Sin revisar" si todavía no
-                       se inspeccionó; un estado viejo que no está en la lista se conserva. #}
+                {# #430: tabla Parte | Estado de ticket | Estado actual. El estado de
+                   ticket es cómo llegó la máquina y no se edita; el actual es el que
+                   cambia el técnico. Se arma con la grilla de Bootstrap y no con un
+                   <table>: dentro de .table-responsive el desplegable de cada parte
+                   quedaría cortado. En el celular cada parte queda en un bloque.
+                   #409: el campo va por id de la parte (no por posición), así el orden
+                   en pantalla (el de la ficha modelo) no tiene que coincidir con el de la
+                   base. Opciones desde OPCIONES_ESTADO_PARTE; "Sin revisar" si todavía no
+                   se inspeccionó; un estado viejo que no está en la lista se conserva. #}
+                <div class="border rounded mb-4 partes-ficha">
+                    <div class="row g-0 d-none d-md-flex bg-light fw-bold small border-bottom">
+                        <div class="col-md-3 p-2">Parte</div>
+                        <div class="col-md-3 p-2">Estado de ticket</div>
+                        <div class="col-md-4 p-2">Estado actual</div>
+                        <div class="col-md-2 p-2">Repuesto</div>
+                    </div>
                     {% for parte in partes %}
-                    {% if parte.nombre_parte == parte_otros %}
-                    {# #330: OTROS es texto libre y sale completo en la vista y el PDF #}
-                    <div class="col-12 mb-3">
-                        <label class="form-label fw-bold" for="parte_{{ parte.id }}">OTROS:</label>
-                        <textarea name="parte_{{ parte.id }}" id="parte_{{ parte.id }}" class="form-control" rows="2" maxlength="500"
-                                  placeholder="Otras observaciones del estado del equipo (opcional)">{{ parte.estado or '' }}</textarea>
+                    {% set reps = repuestos_por_parte.get(parte.nombre_parte, []) %}
+                    <div class="row g-0 align-items-center {% if not loop.first %}border-top{% endif %}">
+                        <div class="col-12 col-md-3 px-2 pt-2 pb-md-2">
+                            <label class="form-label fw-bold mb-0" for="parte_{{ parte.id }}">{{ parte.nombre_parte }}</label>
+                        </div>
+                        {% if parte.nombre_parte == parte_otros %}
+                        {# #330: OTROS es texto libre y sale completo en la vista y el PDF #}
+                        <div class="col-12 col-md-3 px-2 py-1 py-md-2">
+                            <span class="d-md-none small text-muted">Estado de ticket:</span>
+                            {% if parte.estado_ticket %}
+                            <div class="small" style="white-space: pre-wrap;">{{ parte.estado_ticket }}</div>
+                            {% else %}<span class="text-muted">—</span>{% endif %}
+                        </div>
+                        <div class="col-12 col-md-4 px-2 pb-2 pt-md-2">
+                            <span class="d-md-none small text-muted">Estado actual:</span>
+                            <textarea name="parte_{{ parte.id }}" id="parte_{{ parte.id }}" class="form-control" rows="2" maxlength="500"
+                                      placeholder="Otras observaciones del estado del equipo (opcional)">{{ parte.estado or '' }}</textarea>
+                        </div>
+                        {% else %}
+                        {% set sin_revisar = not parte.estado or parte.estado == parte_sin_revisar %}
+                        <div class="col-12 col-md-3 px-2 py-1 py-md-2">
+                            <span class="d-md-none small text-muted">Estado de ticket:</span>
+                            {{ badge_estado_parte(parte.estado_ticket) }}
+                        </div>
+                        <div class="col-12 col-md-4 px-2 pb-2 pt-md-2">
+                            <span class="d-md-none small text-muted">Estado actual:</span>
+                            <select name="parte_{{ parte.id }}" id="parte_{{ parte.id }}" class="js-select-enhance">
+                                <option value="" {% if sin_revisar %}selected{% endif %}>— Sin revisar —</option>
+                                {% for op in opciones_estado_parte %}
+                                <option value="{{ op }}" {% if parte.estado == op %}selected{% endif %}>{{ op }}</option>
+                                {% endfor %}
+                                {% if not sin_revisar and parte.estado not in opciones_estado_parte %}
+                                <option value="{{ parte.estado }}" selected>{{ parte.estado }} (dato anterior)</option>
+                                {% endif %}
+                            </select>
+                        </div>
+                        {% endif %}
+                        {# #431: solo para ver; el repuesto se asigna al agregarlo en "Repuestos utilizados" #}
+                        <div class="col-12 col-md-2 px-2 pb-2 pt-md-2">
+                            <span class="d-md-none small text-muted">Repuesto:</span>
+                            {{ boton_repuestos_parte(reps, 'repuestos-parte-' ~ parte.id) }}
+                        </div>
+                        {% if reps %}
+                        <div class="col-12 collapse" id="repuestos-parte-{{ parte.id }}">
+                            <div class="px-2 pb-2">{{ mini_tabla_repuestos(reps) }}</div>
+                        </div>
+                        {% endif %}
                     </div>
-                    {% else %}
-                    {% set sin_revisar = not parte.estado or parte.estado == parte_sin_revisar %}
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label fw-bold" for="parte_{{ parte.id }}">{{ parte.nombre_parte }}:</label>
-                        <select name="parte_{{ parte.id }}" id="parte_{{ parte.id }}" class="js-select-enhance">
-                            <option value="" {% if sin_revisar %}selected{% endif %}>— Sin revisar —</option>
-                            {% for op in opciones_estado_parte %}
-                            <option value="{{ op }}" {% if parte.estado == op %}selected{% endif %}>{{ op }}</option>
-                            {% endfor %}
-                            {% if not sin_revisar and parte.estado not in opciones_estado_parte %}
-                            <option value="{{ parte.estado }}" selected>{{ parte.estado }} (dato anterior)</option>
-                            {% endif %}
-                        </select>
-                    </div>
-                    {% endif %}
                     {% endfor %}
                 </div>
 
@@ -164,7 +202,11 @@
                     <div>
                         <strong>{{ repuesto.codigo_repuesto }}</strong> - {{ repuesto.descripcion }}
                         <small class="text-muted">(Cantidad: {{ repuesto.cantidad_utilizada if repuesto.cantidad_utilizada else repuesto.cantidad }})</small>
+                        {% if repuesto.parte %}{# #431 #}
+                        <small class="d-block text-muted"><i class="bi bi-arrow-return-right"></i> {{ 'Otros (no es de ninguna parte)' if repuesto.parte == repuesto_sin_parte else repuesto.parte }}</small>
+                        {% else %}
                         <br>
+                        {% endif %}
                         {% if repuesto.en_stock %}
                         <span class="text-success fw-bold"><i class="bi bi-check-circle-fill"></i> EN STOCK</span>
                         {% elif repuesto.en_falta %}
@@ -217,16 +259,27 @@
                     <form method="POST" action="{{ url_for('dml.agregar_repuesto', id=ficha.id) }}" id="form_agregar_repuesto">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <div class="row g-2 align-items-end">
-                            <div class="col-md-6">
+                            <div class="col-md-4">
                                 <label class="form-label fw-bold">Código del Repuesto:</label>
                                 <input type="text" class="form-control text-uppercase" name="codigo_repuesto" id="codigo_repuesto" placeholder="Ej: A000006" required>
                                 <div id="stock_alert" style="display: none;" class="mt-2 p-2 rounded small fw-bold"></div>
                             </div>
-                            <div class="col-md-3">
-                                <label class="form-label fw-bold">Cantidad Utilizada:</label>
+                            {# #431: a qué parte va: las de la ficha (con su nombre guardado) u Otros #}
+                            <div class="col-md-4">
+                                <label class="form-label fw-bold" for="parte_repuesto">Parte:</label>
+                                <select class="form-select" name="parte" id="parte_repuesto" required>
+                                    <option value="" selected disabled>— Elegí la parte —</option>
+                                    {% for parte in partes %}
+                                    <option value="{{ parte.nombre_parte }}">{{ parte.nombre_parte }}</option>
+                                    {% endfor %}
+                                    <option value="{{ repuesto_sin_parte }}">Otros (no es de ninguna parte)</option>
+                                </select>
+                            </div>
+                            <div class="col-6 col-md-2">
+                                <label class="form-label fw-bold">Cantidad:</label>
                                 <input type="number" class="form-control" name="cantidad_utilizada" id="cantidad_utilizada" value="1" min="1" required>
                             </div>
-                            <div class="col-md-3">
+                            <div class="col-6 col-md-2">
                                 <button type="submit" class="btn btn-success w-100" id="btn_agregar_repuesto">
                                     <i class="bi bi-check-circle"></i> Agregar
                                 </button>

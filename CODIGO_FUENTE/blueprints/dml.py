@@ -13,7 +13,13 @@ from flask import (
     url_for,
 )
 
-from CODIGO_FUENTE.config import OPCIONES_ESTADO_PARTE, PARTE_OTROS, PARTE_SIN_REVISAR, PARTES_EQUIPO
+from CODIGO_FUENTE.config import (
+    OPCIONES_ESTADO_PARTE,
+    PARTE_OTROS,
+    PARTE_SIN_REVISAR,
+    PARTES_EQUIPO,
+    REPUESTO_SIN_PARTE,
+)
 from CODIGO_FUENTE.decorators import (
     get_current_user,
     log_action,
@@ -27,7 +33,7 @@ from CODIGO_FUENTE.services.flujo import build_flow_steps
 from CODIGO_FUENTE.services.mail import get_destinatarios, send_mail
 from CODIGO_FUENTE.services.numeracion import formato_ficha, generate_ficha_number
 from CODIGO_FUENTE.services.opciones import MANO_DE_OBRA, TECNICO, opcion_activa
-from CODIGO_FUENTE.services.partes import ordenar_partes
+from CODIGO_FUENTE.services.partes import estado_de_ticket, ordenar_partes, repuestos_por_parte
 from CODIGO_FUENTE.services.pdf import generar_pdf_ficha
 from CODIGO_FUENTE.services.stock import (
     actualizar_estadistica_repuesto,
@@ -53,7 +59,16 @@ ESTADOS_EDITABLES = [
 ]
 
 # #372: seguimiento del pago, se edita directo en /dml/entregadas.
-PAGO_OPCIONES = ("DEBE", "PAGADO")
+# #439: David sumó SIN COSTO y EN GARANTÍA. Cada opción lleva la clase CSS
+# que le da color al desplegable (el valor tiene espacios y tildes, no sirve
+# de clase tal cual).
+PAGO_CLASES = {
+    "DEBE": "pago-debe",
+    "PAGADO": "pago-pagado",
+    "SIN COSTO": "pago-sin-costo",
+    "EN GARANTÍA": "pago-garantia",
+}
+PAGO_OPCIONES = tuple(PAGO_CLASES)
 ROLES_EDITAN_PAGO = ("ADMIN", "DML_ST")
 NUMERO_FACTURA_MAX = 50
 
@@ -144,26 +159,60 @@ def dml_list(readonly=False):
 def dml_entregadas():
     user = get_current_user()
     db = get_db()
-    fichas = db.execute("""
+    edita_pago = user['role'] in ROLES_EDITAN_PAGO
+
+    # #442: buscador, orden por fecha y filtro por estado de pago
+    buscar = request.args.get("buscar", "").strip()
+    orden = "antiguas" if request.args.get("orden") == "antiguas" else "recientes"
+    # Las casillas de pago: sin el formulario enviado (primera entrada) van
+    # todas marcadas. Con el formulario enviado ("filtrar"), vale lo marcado,
+    # aunque no quede ninguna (lista vacía = no se muestra nada).
+    filtrado = "filtrar" in request.args
+    filtro_pago = {}
+    for campo in ("pago_raypac", "pago_tecnico"):
+        elegidos = [v for v in request.args.getlist(campo) if v in PAGO_OPCIONES] if filtrado else list(PAGO_OPCIONES)
+        filtro_pago[campo] = elegidos
+
+    query = """
         SELECT f.*, r.cliente, r.numero_serie, r.contacto_cliente, r.email_cliente
         FROM dml_fichas f
         LEFT JOIN raypac_entries r ON f.raypac_id = r.id
-        WHERE f.estado_reparacion LIKE '%ENTREGAD%' OR f.is_closed = TRUE
-           OR f.enviada_raypac_at IS NOT NULL  -- #333: enviadas, esperando el OK de RAYPAC
-        -- #373: arriba las que esperan el OK de RAYPAC; después, la última
-        -- enviada primero. enviada_raypac_at tiene hora (desempata las del
-        -- mismo día); las históricas no lo tienen y usan su fecha de salida.
-        -- NULLS LAST: en Postgres DESC pone los NULL primero, y las fichas sin
-        -- fecha tapaban a las nuevas.
+        WHERE (f.estado_reparacion LIKE '%%ENTREGAD%%' OR f.is_closed = TRUE
+               OR f.enviada_raypac_at IS NOT NULL)  -- #333: enviadas, esperando el OK de RAYPAC
+    """
+    params = []
+    if buscar:
+        query += """ AND (CAST(f.numero_ficha AS TEXT) LIKE %s
+                       OR r.cliente ILIKE %s
+                       OR r.numero_serie ILIKE %s)"""
+        comodin = f"%{buscar}%"
+        params.extend([comodin, comodin, comodin])
+    # El pago es solo de DML (#372): RAYPAC no lo ve ni puede filtrar por él
+    if edita_pago:
+        for campo, elegidos in filtro_pago.items():
+            if len(elegidos) < len(PAGO_OPCIONES):
+                # campo sale de la tupla fija de arriba, no del usuario
+                query += f" AND f.{campo} = ANY(%s)"
+                params.append(elegidos)
+
+    # #373: arriba las que esperan el OK de RAYPAC; después, por fecha.
+    # enviada_raypac_at tiene hora (desempata las del mismo día); las
+    # históricas no lo tienen y usan su fecha de salida. NULLS LAST: en
+    # Postgres DESC pone los NULL primero, y las fichas sin fecha tapaban a
+    # las nuevas. #442: "antiguas" invierte el orden (las sin fecha, al final).
+    sentido = "ASC" if orden == "antiguas" else "DESC"
+    query += f"""
         ORDER BY f.is_closed ASC,
                  COALESCE(f.enviada_raypac_at, f.fecha_egreso::timestamp,
-                          f.fecha_entrega_cliente::timestamp, f.closed_at::timestamp) DESC NULLS LAST,
-                 f.numero_ficha DESC
-    """).fetchall()
+                          f.fecha_entrega_cliente::timestamp, f.closed_at::timestamp) {sentido} NULLS LAST,
+                 f.numero_ficha {sentido}
+    """
+    fichas = db.execute(query, params).fetchall()
 
     return render_template("dml_entregadas.html", fichas=fichas, user_role=user['role'],
-                           PAGO_OPCIONES=PAGO_OPCIONES,
-                           edita_pago=user['role'] in ROLES_EDITAN_PAGO)
+                           PAGO_OPCIONES=PAGO_OPCIONES, PAGO_CLASES=PAGO_CLASES,
+                           edita_pago=edita_pago, buscar=buscar, orden=orden,
+                           filtro_pago=filtro_pago, filtrado=filtrado)
 
 
 @dml_bp.route("/<int:id>/pago", methods=["POST"])
@@ -183,7 +232,7 @@ def dml_pago(id):
 
     if campo in ("pago_raypac", "pago_tecnico"):
         if valor not in PAGO_OPCIONES:
-            return jsonify(ok=False, error="El pago tiene que ser PAGADO o DEBE."), 400
+            return jsonify(ok=False, error="El pago tiene que ser " + ", ".join(PAGO_OPCIONES) + "."), 400
     elif campo == "numero_factura":
         if len(valor) > NUMERO_FACTURA_MAX:
             return jsonify(ok=False, error=f"El N° de factura no puede tener más de {NUMERO_FACTURA_MAX} caracteres."), 400
@@ -199,7 +248,7 @@ def dml_pago(id):
                (valor or None, id))
     db.commit()
     log_action(user['id'], "UPDATE", "dml_fichas", id, anterior[campo], f"{campo}: {valor or '(vacío)'}")
-    return jsonify(ok=True, valor=valor)
+    return jsonify(ok=True, valor=valor, clase=PAGO_CLASES.get(valor, ""))
 
 
 @dml_bp.route("/new/<int:raypac_id>", methods=["GET", "POST"])
@@ -270,16 +319,15 @@ def dml_new(raypac_id):
         # Partes estándar, con el estado que se cargó en la inspección
         # visual del ticket. #409: la lista sale de PARTES_EQUIPO (config.py);
         # un ticket de antes no tiene las partes nuevas -> quedan sin revisar.
+        # #330: OTROS es texto libre; vacío si no se escribió nada en el ticket.
+        # #430: se guarda dos veces: estado_ticket (cómo llegó, no cambia) y
+        # estado (el actual, que arranca igual y lo cambia el técnico).
         for parte_nombre, ticket_col in PARTES_EQUIPO:
             valor = ticket[ticket_col] if ticket_col in ticket.keys() else None
-            if parte_nombre == PARTE_OTROS:
-                # #330: OTROS es texto libre; vacío si no se escribió nada en el ticket
-                estado = valor or ""
-            else:
-                estado = valor or PARTE_SIN_REVISAR
+            estado = estado_de_ticket(parte_nombre, valor)
             db.execute(
-                "INSERT INTO dml_partes (ficha_id, nombre_parte, estado) VALUES (%s, %s, %s)",
-                (ficha_id, parte_nombre, estado)
+                "INSERT INTO dml_partes (ficha_id, nombre_parte, estado, estado_ticket) VALUES (%s, %s, %s, %s)",
+                (ficha_id, parte_nombre, estado, estado)
             )
 
         # Un solo commit: si algo falla no queda una ficha a medio crear
@@ -351,6 +399,7 @@ def dml_view(id, readonly=False):
     """, (id,)).fetchall()
 
     return render_template("dml_view.html", ficha=ficha, raypac=raypac, partes=partes, repuestos=repuestos,
+                           repuestos_por_parte=repuestos_por_parte(repuestos),  # #431
                            user_role=user['role'], user_email=user['email'], readonly=readonly,
                            flow_steps=flow_steps, historial=historial)
 
@@ -518,7 +567,7 @@ def dml_edit(id):
 
     # #409: en el orden de la ficha modelo; el POST busca cada parte por su id
     partes = ordenar_partes(db.execute("SELECT * FROM dml_partes WHERE ficha_id = %s", (id,)).fetchall())
-    repuestos = db.execute("SELECT * FROM dml_repuestos WHERE ficha_id = %s", (id,)).fetchall()
+    repuestos = db.execute("SELECT * FROM dml_repuestos WHERE ficha_id = %s ORDER BY id", (id,)).fetchall()
 
     # Convertir Row a dict para serialización JSON
     partes = [dict(p) for p in partes]
@@ -533,6 +582,7 @@ def dml_edit(id):
     )
 
     return render_template("dml_edit.html", ficha=ficha, partes=partes, repuestos=repuestos, flow_steps=flow_steps,
+                           repuestos_por_parte=repuestos_por_parte(repuestos),  # #431
                            estados_editables=ESTADOS_EDITABLES)
 
 
@@ -562,6 +612,20 @@ def agregar_repuesto(id):
     # Validar campos obligatorios
     if not codigo or not cantidad_utilizada:
         flash("Código y cantidad son obligatorios.", "error")
+        return redirect(url_for("dml.dml_edit", id=id))
+
+    # #431: a qué parte de esta ficha va el repuesto, u "Otros" (ninguna).
+    # Tiene que ser una de las partes de la ficha (con su nombre tal cual está
+    # guardado, así la tabla de partes lo encuentra).
+    parte = request.form.get("parte", "").strip()
+    partes_ficha = {
+        p['nombre_parte'] for p in db.execute(
+            "SELECT nombre_parte FROM dml_partes WHERE ficha_id = %s", (id,)
+        ).fetchall()
+    }
+    if parte != REPUESTO_SIN_PARTE and parte not in partes_ficha:
+        db.rollback()  # suelta el FOR UPDATE
+        flash("Elegí a qué parte va el repuesto (u \"Otros\" si no es de ninguna parte).", "error")
         return redirect(url_for("dml.dml_edit", id=id))
 
     # Buscar repuesto en matriz
@@ -607,9 +671,10 @@ def agregar_repuesto(id):
     # el FOR UPDATE): así el repuesto ya queda guardado junto con el descuento.
     db.execute("""
         INSERT INTO dml_repuestos
-        (ficha_id, codigo_repuesto, descripcion, cantidad, cantidad_utilizada, estado_repuesto, en_stock, en_falta)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-    """, (id, codigo, repuesto['item'], cantidad_utilizada, cantidad_utilizada, estado_repuesto, en_stock, en_falta))
+        (ficha_id, codigo_repuesto, descripcion, cantidad, cantidad_utilizada, estado_repuesto, en_stock, en_falta, parte)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+    """, (id, codigo, repuesto['item'], cantidad_utilizada, cantidad_utilizada, estado_repuesto, en_stock, en_falta,
+          parte))
 
     if en_stock:
         # Descontar del stock en DML usando ajustar_stock_ubicacion

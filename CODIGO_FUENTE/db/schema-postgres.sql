@@ -282,8 +282,8 @@ CREATE TABLE dml_fichas (
     recibido_por TEXT,
     enviada_raypac_at TIMESTAMP,  -- #333: "Enviar a RAYPAC"; se cierra con el OK de RAYPAC
     numero_factura TEXT,  -- #372: seguimiento del pago, se edita en /dml/entregadas
-    pago_raypac TEXT NOT NULL DEFAULT 'DEBE',  -- #372: 'DEBE' / 'PAGADO'
-    pago_tecnico TEXT NOT NULL DEFAULT 'DEBE',  -- #372: 'DEBE' / 'PAGADO'
+    pago_raypac TEXT NOT NULL DEFAULT 'DEBE',  -- #372/#439: 'DEBE' / 'PAGADO' / 'SIN COSTO' / 'EN GARANTÍA'
+    pago_tecnico TEXT NOT NULL DEFAULT 'DEBE',  -- #372/#439: 'DEBE' / 'PAGADO' / 'SIN COSTO' / 'EN GARANTÍA'
     ticket_id INTEGER,
     FOREIGN KEY (raypac_id) REFERENCES raypac_entries (id) ON DELETE CASCADE
 );
@@ -312,7 +312,8 @@ CREATE TABLE dml_partes (
     id SERIAL PRIMARY KEY,
     ficha_id INTEGER NOT NULL,
     nombre_parte TEXT NOT NULL,
-    estado TEXT NOT NULL,
+    estado TEXT NOT NULL,              -- estado actual (lo edita el técnico)
+    estado_ticket TEXT,                -- #430: el del ticket, no cambia
     FOREIGN KEY (ficha_id) REFERENCES dml_fichas (id) ON DELETE CASCADE
 );
  
@@ -326,11 +327,12 @@ CREATE TABLE dml_repuestos (
     estado_repuesto TEXT DEFAULT 'INSPECCIONADO',
     en_stock INTEGER DEFAULT 0,
     en_falta INTEGER DEFAULT 0,
+    parte TEXT,                        -- #431: nombre de la parte, 'SIN PARTE' (Otros) o NULL (de antes del #431)
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (ficha_id) REFERENCES dml_fichas (id) ON DELETE CASCADE
 );
- 
+
 CREATE TABLE repuestos_faltantes (
     id SERIAL PRIMARY KEY,
     ficha_id INTEGER NOT NULL,

@@ -122,6 +122,13 @@
       <ul class="navbar-nav ms-auto">
         {% if session.get('user_id') and get_current_user() %}
         {% set current_user = get_current_user() %}
+        {# #429: el manual de uso en PDF, con solo lo que hace este usuario #}
+        <li class="nav-item">
+          <a class="nav-link nav-link-enhanced" href="{{ url_for('auth.manual') }}" title="Bajar el manual de uso en PDF">
+            <i class="bi bi-book-fill"></i>
+            <span class="nav-text">Manual de uso</span>
+          </a>
+        </li>
         {# #170/#258: campanita con lo llegado de RAYPAC sin ver; el contenido lo
            carga el JS del final desde /api/avisos. #342: RAYPAC también la tiene,
            con los pedidos de repuestos que DML le envió. #}
@@ -130,8 +137,8 @@
           <a class="nav-link nav-link-enhanced position-relative" href="#" role="button" data-bs-toggle="dropdown"
              aria-expanded="false" aria-label="Novedades de {{ origen_avisos }}" title="Novedades de {{ origen_avisos }}">
             <i class="bi bi-bell-fill"></i>
-            <span class="nav-text d-xl-none">Novedades</span>
-            <span id="avisos-badge" class="badge rounded-pill bg-danger d-none">0</span>
+            <span class="nav-text">Novedades</span>
+            <span id="avisos-badge" class="badge rounded-pill bg-danger avisos-badge d-none">0</span>
           </a>
           <ul class="dropdown-menu dropdown-menu-end shadow" id="avisos-lista" style="width: min(22rem, 90vw);">
             <li><span class="dropdown-item-text text-muted small">Cargando…</span></li>

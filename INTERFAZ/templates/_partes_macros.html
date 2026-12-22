@@ -1,0 +1,48 @@
+{# #430: estado de una parte de la ficha como badge de color. Lo usan la
+   vista y la edición de la ficha, para el "Estado de ticket" y el "Estado
+   actual". vacio = lo que se muestra si la parte no tiene estado (las fichas
+   de la carga histórica no tienen estado de ticket). #}
+{% macro badge_estado_parte(estado, vacio='—') %}
+{%- set colores = {'BUENO': 'success', 'OK': 'success', 'A PROBAR': 'warning', 'ROTO': 'danger',
+                   'CON TORNILLOS FALTANTES': 'danger', 'FALTANTE': 'danger', 'DESGASTADA': 'warning'} -%}
+{%- if estado -%}
+<span class="badge bg-{{ colores.get(estado, 'secondary') }} text-wrap text-start">{{ estado }}</span>
+{%- else -%}
+<span class="text-muted">{{ vacio }}</span>
+{%- endif -%}
+{% endmacro %}
+
+{# #431: columna Repuesto de la tabla de partes. Botón con el nombre (ITEM de
+   la matriz) del repuesto de la parte; si tiene varios, "+N". Al tocarlo
+   despliega #target_id con mini_tabla_repuestos. Solo para ver: los
+   repuestos se asignan al agregarlos en "Repuestos utilizados". #}
+{% macro boton_repuestos_parte(reps, target_id) %}
+{%- if reps -%}
+<button type="button" class="btn btn-outline-primary btn-sm text-start text-wrap" data-bs-toggle="collapse"
+        data-bs-target="#{{ target_id }}" aria-expanded="false" aria-controls="{{ target_id }}"
+        title="Ver los repuestos de esta parte">
+    <i class="bi bi-gear"></i> {{ reps[0].descripcion or reps[0].codigo_repuesto }}{% if reps|length > 1 %} <span class="badge bg-primary">+{{ reps|length - 1 }}</span>{% endif %}
+</button>
+{%- else -%}
+<span class="text-muted">—</span>
+{%- endif -%}
+{% endmacro %}
+
+{% macro mini_tabla_repuestos(reps) %}
+<div class="table-responsive">
+    <table class="table table-sm table-bordered mb-0 bg-white small">
+        <thead class="table-light">
+            <tr><th>Código</th><th>Descripción</th><th>Cantidad</th></tr>
+        </thead>
+        <tbody>
+            {% for r in reps %}
+            <tr>
+                <td class="text-nowrap">{{ r.codigo_repuesto }}</td>
+                <td>{{ r.descripcion or '—' }}</td>
+                <td>{{ r.cantidad_utilizada or r.cantidad }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endmacro %}

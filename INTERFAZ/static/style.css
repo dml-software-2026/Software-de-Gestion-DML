@@ -154,6 +154,15 @@ body {
     font-weight: 600;
 }
 
+/* Contador de la campanita: en la esquina del botón, así "Novedades"
+   queda del mismo alto que los demás botones de la barra. */
+.avisos-badge {
+    position: absolute;
+    top: 0.3rem;
+    right: 0.4rem;
+    font-size: 0.7rem;
+}
+
 /* Navbar con mejor espaciado */
 .navbar-nav.nav-pills-custom {
     gap: 0.5rem;
@@ -177,6 +186,12 @@ body {
     
     .nav-link-enhanced .nav-text {
         font-size: 1rem;
+    }
+
+    .avisos-badge {
+        top: 50%;
+        right: 1rem;
+        transform: translateY(-50%);
     }
 }
 
@@ -401,7 +416,7 @@ a:focus-visible > .home-card i {
 }
 
 /* #372: seguimiento del pago en /dml/entregadas. El desplegable se pinta
-   según el valor (DEBE rojo, PAGADO verde) y el borde avisa si se guardó. */
+   según el valor (DEBE rojo, PAGADO verde; #439: SIN COSTO gris, EN GARANTÍA celeste) y el borde avisa si se guardó. */
 .pago-campo {
     min-width: 7rem;
 }
@@ -417,6 +432,28 @@ a:focus-visible > .home-card i {
     border-color: var(--bs-success-border-subtle);
     font-weight: 600;
 }
+/* #439: SIN COSTO y EN GARANTÍA no se deben, pero tampoco son un cobro:
+   gris y celeste para que no se confundan con PAGADO. */
+.pago-sin-costo .dml-select-toggle {
+    background-color: var(--bs-secondary-bg-subtle);
+    color: var(--bs-secondary-text-emphasis);
+    border-color: var(--bs-secondary-border-subtle);
+    font-weight: 600;
+}
+.pago-garantia .dml-select-toggle {
+    background-color: var(--bs-info-bg-subtle);
+    color: var(--bs-info-text-emphasis);
+    border-color: var(--bs-info-border-subtle);
+    font-weight: 600;
+}
+/* #442: casillas del filtro de Entregadas. Marcada = se muestra, con el
+   color de su estado; desmarcada = queda gris y tachada (se excluye). */
+.btn-check:checked + .filtro-pago.pago-debe { background-color: var(--bs-danger-bg-subtle); color: var(--bs-danger-text-emphasis); border-color: var(--bs-danger-border-subtle); }
+.btn-check:checked + .filtro-pago.pago-pagado { background-color: var(--bs-success-bg-subtle); color: var(--bs-success-text-emphasis); border-color: var(--bs-success-border-subtle); }
+.btn-check:checked + .filtro-pago.pago-sin-costo { background-color: var(--bs-secondary-bg-subtle); color: var(--bs-secondary-text-emphasis); border-color: var(--bs-secondary-border-subtle); }
+.btn-check:checked + .filtro-pago.pago-garantia { background-color: var(--bs-info-bg-subtle); color: var(--bs-info-text-emphasis); border-color: var(--bs-info-border-subtle); }
+.btn-check:checked + .filtro-pago { font-weight: 600; }
+.btn-check:not(:checked) + .filtro-pago { text-decoration: line-through; color: var(--bs-secondary-color); }
 .pago-guardando .form-control,
 .pago-guardando .dml-select-toggle {
     opacity: 0.6;

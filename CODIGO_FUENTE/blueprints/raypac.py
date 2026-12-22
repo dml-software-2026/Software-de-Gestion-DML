@@ -8,6 +8,7 @@ from markupsafe import escape
 from CODIGO_FUENTE.decorators import (
     get_current_user,
     log_action,
+    log_actions,
     login_required,
     permission_required,
     role_required,
@@ -398,16 +399,99 @@ def raypac_freeze(id):
               f"Freezado con remito {numero_remito} - Equipo enviado a DML")
 
     mensaje = f"Máquina freezada y enviada a ST con el remito {numero_remito}."
-    if _avisar_nuevo_ingreso({**dict(entry), "numero_remito": numero_remito}) is False:
+    if _avisar_nuevo_ingreso([{**dict(entry), "numero_remito": numero_remito}]) is False:
         flash(f"{mensaje} No se pudo mandar el aviso por mail a DML (revisar logs).", "warning")
     else:
         flash(mensaje, "success")
     return redirect(url_for("raypac.raypac_view", id=id))
 
 
-def _avisar_nuevo_ingreso(entry):
+@raypac_bp.route("/freeze-varias", methods=["POST"])
+@login_required
+@role_required("ADMIN", "RAYPAC")
+def raypac_freeze_varias():
+    """#432: freezar y enviar a DML varias máquinas juntas, con el mismo
+    remito. El remito es lo que agrupa el envío (no hay una entidad
+    "paquete"). Todo o nada: si alguna ya no existe o ya está freezada, no
+    se envía ninguna. Sale un solo mail a DML con todas."""
+    user = get_current_user()
+    db = get_db()
+    volver = redirect(url_for("raypac.raypac_list"))
+
+    try:
+        ids = sorted({int(i) for i in request.form.getlist("ids")})
+    except ValueError:
+        ids = []
+    if not ids:
+        flash("Tildá al menos una máquina para enviar.", "error")
+        return volver
+
+    numero_remito, error = normalizar_remito(request.form.get("numero_remito"))
+    if error:
+        flash(error, "error")
+        return volver
+
+    try:
+        # FOR UPDATE: si otro usuario freeza alguna al mismo tiempo, espera
+        # y la ve ya freezada, en vez de freezarla dos veces.
+        entries = db.execute(
+            "SELECT * FROM raypac_entries WHERE id = ANY(%s) ORDER BY id FOR UPDATE",
+            (ids,),
+        ).fetchall()
+        if len(entries) != len(ids):
+            db.rollback()
+            flash("Alguna de las máquinas tildadas ya no existe. No se envió ninguna.", "error")
+            return volver
+        ya_freezadas = [e for e in entries if e['is_frozen']]
+        if ya_freezadas:
+            db.rollback()
+            series = ", ".join(e['numero_serie'] or f"#{e['id']}" for e in ya_freezadas)
+            flash(f"Ya estaban freezadas: {series}. No se envió ninguna; refrescá la lista y volvé a elegir.",
+                  "error")
+            return volver
+
+        # Mismo UPDATE que raypac_freeze(), para todas juntas
+        db.execute("""
+        UPDATE raypac_entries
+        SET is_frozen = TRUE, frozen_at = CURRENT_TIMESTAMP, numero_remito = %s,
+            estado_envio_equipos = CASE
+                WHEN estado_envio_equipos = 'RECIBIDO' THEN estado_envio_equipos
+                ELSE 'ENVIADO'
+            END,
+            fecha_envio_equipos = CASE
+                WHEN estado_envio_equipos = 'RECIBIDO' THEN fecha_envio_equipos
+                ELSE CURRENT_TIMESTAMP
+            END
+        WHERE id = ANY(%s)
+        """, (numero_remito, ids))
+        for id_ in ids:
+            reiniciar_vistos("MAQUINA", id_)  # campanita de DML (#258)
+        # Un registro por máquina en el historial, como el freezado de a una.
+        # log_actions hace el commit: freezado e historial entran juntos.
+        log_actions(user['id'], "FREEZE", "raypac_entries", [
+            (id_, None, f"Freezado con remito {numero_remito} - Equipo enviado a DML (envío de {len(ids)})")
+            for id_ in ids
+        ])
+    except Exception as e:
+        db.rollback()
+        flash(f"No se pudo enviar: {e!s}. No se envió ninguna.", "error")
+        return volver
+
+    s_ = "s" if len(ids) > 1 else ""
+    mensaje = f"{len(ids)} máquina{s_} freezada{s_} y enviada{s_} a ST con el remito {numero_remito}."
+    enviadas = [{**dict(e), "numero_remito": numero_remito} for e in entries]
+    if _avisar_nuevo_ingreso(enviadas) is False:
+        flash(f"{mensaje} No se pudo mandar el aviso por mail a DML (revisar logs).", "warning")
+    else:
+        flash(mensaje, "success")
+    return volver
+
+
+def _avisar_nuevo_ingreso(entries):
     """#324: mail a DML (destinatarios "Nuevo pedido o máquina ingresada")
-    cuando RAYPAC freeza y envía una máquina. Respuesta 3.1 de David.
+    cuando RAYPAC freeza y envía máquinas. Respuesta 3.1 de David.
+    #432: entries es la lista de máquinas del envío; si van varias juntas
+    (mismo remito) sale un solo mail con todas.
 
     Devuelve None si no hay destinatarios configurados, True si salieron
     todos y False si alguno falló. Nunca rompe el freezado: ya está
@@ -417,22 +501,45 @@ def _avisar_nuevo_ingreso(entry):
         if not destinatarios:
             return None
 
-        def campo(nombre):
+        def campo(entry, nombre):
             return escape(entry.get(nombre) or "-")
 
-        diagnostico = escape(entry.get("diagnostico_ingreso") or "Sin diagnóstico cargado")
-        link = url_for("raypac.raypac_view", id=entry["id"], _external=True)
-        html = f"""
-        <h3>🚚 Nueva máquina enviada por RAYPAC</h3>
-        <p><strong>Cliente:</strong> {campo("cliente")}</p>
-        <p><strong>N° de serie:</strong> {campo("numero_serie")}</p>
-        <p><strong>Modelo:</strong> {campo("modelo_maquina")}</p>
-        <p><strong>Tipo de solicitud:</strong> {campo("tipo_solicitud")}</p>
-        <p><strong>Remito:</strong> {campo("numero_remito")}</p>
-        <p><strong>Diagnóstico de ingreso:</strong><br>{diagnostico}</p>
-        <p><a href="{link}">Ver el ingreso en el sistema</a></p>
-        """
-        asunto = f"🚚 Nueva máquina de RAYPAC: {entry.get('cliente') or ''} - serie {entry.get('numero_serie') or ''}"
+        def link(entry):
+            return url_for("raypac.raypac_view", id=entry["id"], _external=True)
+
+        if len(entries) == 1:
+            entry = entries[0]
+            diagnostico = escape(entry.get("diagnostico_ingreso") or "Sin diagnóstico cargado")
+            html = f"""
+            <h3>🚚 Nueva máquina enviada por RAYPAC</h3>
+            <p><strong>Cliente:</strong> {campo(entry, "cliente")}</p>
+            <p><strong>N° de serie:</strong> {campo(entry, "numero_serie")}</p>
+            <p><strong>Modelo:</strong> {campo(entry, "modelo_maquina")}</p>
+            <p><strong>Tipo de solicitud:</strong> {campo(entry, "tipo_solicitud")}</p>
+            <p><strong>Remito:</strong> {campo(entry, "numero_remito")}</p>
+            <p><strong>Diagnóstico de ingreso:</strong><br>{diagnostico}</p>
+            <p><a href="{link(entry)}">Ver el ingreso en el sistema</a></p>
+            """
+            asunto = f"🚚 Nueva máquina de RAYPAC: {entry.get('cliente') or ''} - serie {entry.get('numero_serie') or ''}"
+        else:
+            celda = 'style="border: 1px solid #ccc; padding: 4px 8px;"'
+            filas = "".join(
+                f"<tr><td {celda}>{campo(e, 'cliente')}</td><td {celda}>{campo(e, 'numero_serie')}</td>"
+                f"<td {celda}>{campo(e, 'modelo_maquina')}</td><td {celda}>{campo(e, 'tipo_solicitud')}</td>"
+                f'<td {celda}><a href="{link(e)}">Ver</a></td></tr>'
+                for e in entries
+            )
+            remito = campo(entries[0], "numero_remito")
+            html = f"""
+            <h3>🚚 {len(entries)} máquinas enviadas juntas por RAYPAC</h3>
+            <p><strong>Remito:</strong> {remito}</p>
+            <table style="border-collapse: collapse;">
+                <tr><th {celda}>Cliente</th><th {celda}>N° de serie</th><th {celda}>Modelo</th>
+                    <th {celda}>Tipo de solicitud</th><th {celda}></th></tr>
+                {filas}
+            </table>
+            """
+            asunto = f"🚚 {len(entries)} máquinas de RAYPAC - remito {entries[0].get('numero_remito') or ''}"
         resultados = [send_mail(email, asunto, html) for email in destinatarios]
         return all(resultados)
     except Exception as e:
